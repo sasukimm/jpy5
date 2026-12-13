@@ -204,11 +204,15 @@ async function checkOfflineReader(page) {
   assert.match(await paragraph.locator(".reader-translation:visible").innerText(), /工蟻/);
   await paragraph.locator("[data-peek-notes]").click();
   assert(await paragraph.locator(".teacher-addition-body:visible").first().innerText());
-  await page.locator('[data-reader-view="practice"]').click();
+  await page.locator('[data-reader-more]').click();
+  await page.locator('[data-reading-mode="quiz"]').click();
   const practice = page.locator("#reading-practice-stage");
   await practice.getByRole("radio", { name: "兩成", exact: true }).check();
   await practice.getByRole("button", { name: "確定答案" }).click();
   assert.match(await practice.locator(".reader-quiz-feedback").innerText(), /答對/);
+  await practice.locator('[data-reader-jump]').click();
+  assert.equal(await page.locator('.reader-preview[open] .translation-original').count(), 6);
+  await page.keyboard.press('Escape');
   await page.locator('[data-reader-view="original"]').click();
   await passage.locator("[data-reader-translation]").click();
   assert.equal(await passage.locator(".reader-translation:visible").count(), 6);
@@ -310,7 +314,7 @@ try {
     await page.waitForSelector(".pwa-status");
   }
   await page.goto(`${base}chapter-20-vocabulary.html`);
-  await page.locator('.book-card-foot a[href="#teacher-adverbs"]').click();
+  await page.locator('[data-vocab-adverbs]').click();
   await page.locator("#teacher-adverbs [data-answer-toggle]").first().click();
   await page.goto(`${base}chapter-13-quiz.html`);
   assert(await page.locator("main").innerText());

@@ -4,10 +4,13 @@
   settingsButton.addEventListener('click', () => settings.showModal());
   settings.addEventListener('close', () => settingsButton.focus({ preventScroll: true }));
 
-  const listToggle = document.querySelector('[data-vocab-list-toggle]');
-  if (!listToggle) return;
+  const listButton = document.querySelector('[data-vocab-list-toggle]');
+  if (!listButton) return;
 
-  const page = listToggle.closest('main');
+  const cardsButton = document.querySelector('[data-vocab-cards]');
+  const adverbButton = document.querySelector('[data-vocab-adverbs]');
+  const layout = document.querySelector('.vocab-complete-layout');
+  const page = document.querySelector('.book-vocabulary');
   const list = document.getElementById('book-vocab-list');
   const search = document.getElementById('vocab-search');
   const adverbs = document.getElementById('teacher-adverbs');
@@ -30,17 +33,21 @@
     word.style.fontSize = `${Math.max(minimum, Math.floor(base * (available - 2) / width))}px`;
   }
 
-  function showList(open) {
+  function showView(target) {
+    const open = list.contains(target);
+    const notes = adverbs.contains(target);
+    layout.hidden = notes;
+    adverbs.hidden = !notes;
+    for (const link of document.querySelectorAll('[data-lesson-target]')) {
+      const path = link.getAttribute('href').split('#')[0];
+      link.setAttribute('href', notes ? path + '#teacher-adverbs' : path);
+    }
+    sources.hidden = !sources.contains(target);
     list.hidden = !open;
     page.classList.toggle('is-list-open', open);
-    listToggle.setAttribute('aria-expanded', String(open));
-    listToggle.textContent = open ? (desktop.matches ? '收起詞表' : '返回記憶卡') : '詞表與搜尋';
-  }
-
-  function showSupplement(target) {
-    adverbs.hidden = !adverbs.contains(target);
-    sources.hidden = !sources.contains(target);
-    if (target === adverbs && adverbs instanceof HTMLDetailsElement) adverbs.open = true;
+    cardsButton.setAttribute('aria-pressed', String(!open && !notes));
+    adverbButton.setAttribute('aria-pressed', String(notes));
+    listButton.setAttribute('aria-pressed', String(open));
   }
 
   function hashTarget() {
@@ -57,8 +64,7 @@
       search.dispatchEvent(new Event('input'));
       target = hashTarget();
     }
-    showSupplement(target);
-    showList(list.contains(target));
+    showView(target);
     if (!list.contains(target) && !adverbs.contains(target) && !sources.contains(target)) return;
     // Vocabulary rows are rendered before this script. Reveal their enclosing
     // panel before scrolling, including links opened from another lesson.
@@ -68,16 +74,16 @@
     requestAnimationFrame(() => target.scrollIntoView({ block: 'start', behavior: 'instant' }));
   }
 
-  listToggle.addEventListener('click', () => {
-    const open = list.hidden;
+  function selectView(view) {
     const target = hashTarget();
     if (list.contains(target) || adverbs.contains(target) || sources.contains(target)) {
       history.replaceState(history.state, '', location.pathname + location.search);
     }
-    showSupplement(null);
-    showList(open);
-    if (open) search.focus({ preventScroll: true });
-  });
+    showView(view);
+  }
+  cardsButton.addEventListener('click', () => selectView(null));
+  listButton.addEventListener('click', () => selectView(list));
+  adverbButton.addEventListener('click', () => selectView(adverbs));
   page.querySelectorAll('.book-card-foot a[href^="#"]').forEach(link => {
     link.addEventListener('click', () => {
       if (location.hash === link.hash) followHash();
@@ -85,8 +91,7 @@
   });
   desktop.addEventListener('change', () => {
     const focusWasInCard = page.querySelector('.vocab-card-column').contains(document.activeElement);
-    showList(!list.hidden);
-    if (focusWasInCard && !desktop.matches && !list.hidden) listToggle.focus({ preventScroll: true });
+    if (focusWasInCard && !desktop.matches && !list.hidden) listButton.focus({ preventScroll: true });
   });
   addEventListener('hashchange', followHash);
   followHash();

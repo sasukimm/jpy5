@@ -62,6 +62,7 @@ try {
       await page.goto(url(lesson, 'vocabulary'));
       const card = page.locator('#vocab-card'), list = page.locator('#book-vocab-list');
       const search = page.locator('#vocab-search'), toggle = page.locator('[data-vocab-list-toggle]');
+      const cards = page.locator('[data-vocab-cards]');
       await card.waitFor();
       assert(await list.isHidden(), 'starts on one card');
       const bounds = await card.boundingBox();
@@ -86,15 +87,32 @@ try {
       await toggle.click();
       assert(await list.isVisible());
       assert.equal(await card.isVisible(), !mobile);
+      assert(await search.evaluate(input => document.activeElement !== input), 'Opening the list must not focus search');
       await search.fill(lesson === 15 ? '落とす' : '生');
       const query = await search.inputValue();
       if (lesson === 15) await screenshots(page, label, 'vocabulary-list');
-      await toggle.click();
+      await cards.click();
       assert(await page.locator('#vocab-card-back').isVisible());
       assert.equal(await page.locator('#vocab-card-number').textContent(), cardNumber);
       await toggle.click();
       assert.equal(await search.inputValue(), query);
       await toggle.click();
+      assert(await list.isVisible());
+      if (!mobile) {
+        await page.locator('[data-card-settings]').click();
+        await page.keyboard.press('Escape');
+      }
+      assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+      assert.equal(await search.inputValue(), query);
+      await page.locator('[data-vocab-adverbs]').click();
+      assert(await card.isHidden() && await list.isHidden());
+      assert(await page.locator('#teacher-adverbs').isVisible());
+      await cards.click();
+      assert(await page.locator('#teacher-adverbs').isHidden());
+      assert.equal(await search.inputValue(), query);
+      assert(await page.locator('#vocab-card-back').isVisible());
+      assert(await list.isHidden());
+      assert.equal(await cards.getAttribute('aria-pressed'), 'true');
 
       await page.locator('[data-card-settings]').click();
       assert(await page.locator('#book-card-settings').isVisible());
@@ -109,7 +127,7 @@ try {
         await page.goto(url(lesson, 'vocabulary', hash));
         await page.locator(hash).waitFor({ state: 'visible' });
         assert(await page.locator(hash).evaluate(node => node.getBoundingClientRect().top < innerHeight));
-        if (hash === '#teacher-adverbs' && lesson === 14) assert.equal(await page.locator(hash).getAttribute('open'), '');
+        if (hash === '#teacher-adverbs') assert(await page.locator('#teacher-adverbs > .teacher-adverb-grid:first-child').isVisible());
         await sameWidth(page, `lesson ${lesson}, ${hash}, ${label}`);
       }
 
@@ -127,6 +145,7 @@ try {
         await link.click();
         await page.waitForURL(`**/*${hash}`);
         assert(await page.locator(hash).evaluate(node => node === document.activeElement));
+        assert.equal(await page.locator(".book-notes-index").evaluate(el => Math.round(el.getBoundingClientRect().top)), 20);
         await page.locator(`.book-notes-index-link[href="${hash}"][aria-current="location"]`).waitFor();
       }
 

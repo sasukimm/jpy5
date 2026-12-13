@@ -17,6 +17,61 @@ const groups = [
   { label: "練習工具", entries: [["review", "本課練習"], ["quiz", "文法測驗"], ["history", "測驗紀錄"]] }
 ];
 
+export function buildHomeLink(layout) {
+  return `<a class="${layout}-course-link" href="index.html" aria-label="返回首頁" title="返回首頁"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 12 2.5l9.5 8M5 8.5V20a1 1 0 0 0 1 1h3.5v-7h5v7H18a1 1 0 0 0 1-1V8.5"/></svg></a>`;
+}
+
+export function readingNav(lesson) {
+  const activity = lesson >= 19 ? "source" : "questions";
+  return `<nav class="book-secondary-nav reader-mobile-tabs" aria-label="閱讀工作區">
+      <button type="button" data-reader-view="original" data-reading-mode="original" aria-controls="reading-stage" aria-pressed="true">課文</button>
+      <button type="button" data-reader-view="practice" data-reading-mode="${activity}" aria-controls="reader-practice" aria-pressed="false">課本活動</button>
+      <details class="reader-more">
+        <summary data-reader-more>更多練習</summary>
+        <div class="reader-popover reader-more-menu" data-reader-more-menu></div>
+      </details>
+    </nav>`;
+}
+
+function listeningNav(lesson) {
+  const dialogue = [["dialogue", "完整會話"], ["activities", "課本活動"]];
+  const exercises = [
+    ["focus", "重點句子"],
+    ...(lesson >= 17
+      ? [["blanks", "3. もう一度聞こう"], ["guide", "聆聽指南"]]
+      : [["supplement", "自訂理解練習"], ["cards", "記憶卡"], ["choice", "句子選擇"], ["order", "句子重組"],
+         ["cloze", "會話填寫"], ["dictation", "精確默寫"], ["mistakes", "錯題重溫"]])
+  ];
+  const button = ([mode, label, title]) =>
+    `<button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="${mode}"${title ? ` title="${title}"` : ""}>${label}</button>`;
+  return `
+  <nav class="book-secondary-nav listening-modes" aria-label="聆聽模式">
+    ${dialogue.map(button).join("\n    ")}
+    <details class="listening-more">
+      <summary>更多練習</summary>
+      <div class="listening-more-panel">
+        ${exercises.map(button).join("\n        ")}
+      </div>
+    </details>
+  </nav>`;
+}
+
+function secondaryNav(navigation, lesson, route, group) {
+  if (route === "vocabulary") return `
+  <nav class="book-secondary-nav" aria-label="生字工具">
+    <button type="button" data-vocab-cards aria-pressed="true" aria-controls="vocab-card">生字卡</button>
+    <button type="button" data-vocab-list-toggle aria-pressed="false" aria-controls="book-vocab-list">詞表與搜尋</button>
+    <button type="button" class="adverb-jump" data-vocab-adverbs aria-pressed="false" aria-controls="teacher-adverbs">老師副詞</button>
+  </nav>`;
+  if (route === "textbook") return listeningNav(lesson);
+  if (!group) return "";
+  return `
+  <nav class="book-secondary-nav" aria-label="${group.label}">${group.entries.map(([module, label]) => {
+    const current = module === route ? ' class="active" aria-current="page"' : "";
+    return `<a href="${navigation.routes[lesson][module]}"${current}>${label}</a>`;
+  }).join("")}</nav>`;
+}
+
 export function buildStudyHeader(navigation, lesson, route) {
   const { hubs, routes } = navigation;
   const group = groups.find(({ entries }) => entries.some(([module]) => module === route));
@@ -33,14 +88,10 @@ export function buildStudyHeader(navigation, lesson, route) {
     const current = target === lesson ? ' aria-current="page"' : "";
     return `<a href="${href}" data-lesson-target="${target}"${current}>第 ${target} 課<span lang="ja">${lessons[target]}</span></a>`;
   };
-  const groupNav = group ? `
-  <nav class="book-secondary-nav" aria-label="${group.label}">${group.entries.map(([module, label]) => {
-    const current = module === route ? ' class="active" aria-current="page"' : "";
-    return `<a href="${routes[lesson][module]}"${current}>${label}</a>`;
-  }).join("")}</nav>` : "";
+  const groupNav = secondaryNav(navigation, lesson, route, group);
   return `<header class="site-header book-study-header">
   <div class="book-study-top">
-    <a class="book-course-link" href="index.html#lessons">← 課程</a>
+    ${buildHomeLink("book")}
     <details class="book-lesson-picker">
       <summary><span>第 ${lesson} 課</span><span class="book-current-title" lang="ja">${lessons[lesson]}</span></summary>
       <nav class="book-lesson-menu" aria-label="切換課次">
@@ -71,6 +122,6 @@ export function buildStudyHeader(navigation, lesson, route) {
   </div>
   <nav class="lesson-quick-switcher" aria-label="第 ${lesson} 課學習導覽">
     <div class="lesson-quick-sections">${sections.map(sectionLink).join("")}</div>
-  </nav>${groupNav}
-</header>`;
+  </nav>
+</header>${groupNav}`;
 }

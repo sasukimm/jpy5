@@ -28,18 +28,18 @@
     <script src="assets/analytics.js" defer></script>
       <script src="assets/lesson-quick-switcher.js?v=8" defer></script>
   <link rel="stylesheet" href="assets/exercise-question-help.css?v=2">
-  <script src="assets/unified-reading.js?v=20261212book" defer></script>
-  <link rel="stylesheet" href="assets/unified-reading.css?v=20261212focus">
-  <link rel="stylesheet" href="assets/study-design.css?v=1">
-  <link rel="stylesheet" href="assets/study-media.css?v=1">
-  <link rel="stylesheet" href="assets/reading-grammar.css?v=2">
+  <script src="assets/unified-reading.js?v=2026121303" defer></script>
+  <link rel="stylesheet" href="assets/unified-reading.css?v=2026121304">
+  <link rel="stylesheet" href="assets/study-design.css?v=2026121302">
+  <link rel="stylesheet" href="assets/study-media.css?v=2026121302">
+  <link rel="stylesheet" href="assets/reading-grammar.css?v=3">
   <script src="assets/ch14-reading-grammar-data.js?v=1" defer></script>
   <script src="assets/reading-grammar.js?v=3" defer></script>
 </head>
 <body class="focus-reader" data-reader-view-state="original">
   <header class="reader-header">
     <div class="reader-header-row">
-      <a class="reader-course-link" href="index.html#lessons">← 課程</a>
+      <a class="reader-course-link" href="index.html" aria-label="返回首頁" title="返回首頁"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 12 2.5l9.5 8M5 8.5V20a1 1 0 0 0 1 1h3.5v-7h5v7H18a1 1 0 0 0 1-1V8.5"/></svg></a>
       <details class="reader-lesson">
         <summary data-reader-lessons><span data-reader-lesson-label>第 14 課</span></summary>
         <nav class="reader-popover reader-lesson-menu" aria-label="選擇閱讀課次" data-reader-lesson-menu></nav>
@@ -76,23 +76,19 @@
     </nav>
   </header>
   <main class="reading-shell reader-shell">
-    <div class="reader-mobile-tabs" role="group" aria-label="閱讀工作區">
+    <nav class="book-secondary-nav reader-mobile-tabs" aria-label="閱讀工作區">
       <button type="button" data-reader-view="original" data-reading-mode="original" aria-controls="reading-stage" aria-pressed="true">課文</button>
-      <button type="button" data-reader-view="practice" aria-controls="reader-practice" aria-pressed="false">課後練習</button>
-    </div>
+      <button type="button" data-reader-view="practice" data-reading-mode="questions" aria-controls="reader-practice" aria-pressed="false">課本活動</button>
+      <details class="reader-more">
+        <summary data-reader-more>更多練習</summary>
+        <div class="reader-popover reader-more-menu" data-reader-more-menu></div>
+      </details>
+    </nav>
     <div class="reader-workspace">
       <section id="reading-stage" class="reading-stage" aria-label="原文"></section>
-      <aside class="reader-companion" aria-label="課後練習">
+      <aside class="reader-companion" aria-label="課本活動及練習">
         <div class="reader-companion-inner">
-          <section id="reader-practice" aria-label="課後練習">
-            <div class="reader-practice-nav">
-              <button type="button" data-reading-mode="quiz" aria-pressed="true">閱讀問題</button>
-              <button type="button" data-reading-mode="mistakes" aria-pressed="false">錯題重溫</button>
-              <details class="reader-more">
-                <summary data-reader-more aria-label="更多閱讀練習">更多</summary>
-                <div class="reader-popover reader-more-menu" data-reader-more-menu></div>
-              </details>
-            </div>
+          <section id="reader-practice" tabindex="-1" aria-label="課本活動及練習">
             <div id="reading-practice-stage"></div>
           </section>
         </div>
