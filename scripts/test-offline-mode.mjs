@@ -193,9 +193,9 @@ async function retained(page) {
 }
 async function checkOfflineReader(page) {
   const classUpdate = page.getByRole("region", { name: "課堂更新" });
-  assert.equal(await classUpdate.locator("time").getAttribute("datetime"), "2026-12-12");
+  assert.equal(await classUpdate.locator("time").getAttribute("datetime"), "2026-12-27");
   assert.deepEqual((await classUpdate.locator("dd").allInnerTexts()).map(text => text.replace(/\s+/g, " ")), [
-    "第 15 課・文法③ ～に関する／に関して", "第 2 頁"
+    "第 15 課・文法⑧ ～だけじゃなく……も 教埋文法⑨同老師副詞，就開始第 16 課。", "第 3 頁（老師冇講）"
   ]);
   await page.locator('.home-module-nav a[data-module="reading"]').click();
   const passage = page.locator("#reading-stage");

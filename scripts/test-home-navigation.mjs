@@ -159,12 +159,12 @@ async function waitForVisit(page, lesson, module) {
 }
 async function assertClassUpdate(page) {
   const update = page.getByRole("region", { name: "課堂更新" });
-  assert.equal(await update.locator("time").getAttribute("datetime"), "2026-12-12");
-  assert.equal(await update.locator("time").innerText(), "12 Dec 2026");
+  assert.equal(await update.locator("time").getAttribute("datetime"), "2026-12-27");
+  assert.equal(await update.locator("time").innerText(), "27 Dec 2026");
   assert.deepEqual(await update.locator("dt").allInnerTexts(), ["課堂進度", "宿題"]);
   assert.deepEqual(
     (await update.locator("dd").allInnerTexts()).map(text => text.replace(/\s+/g, " ")),
-    ["第 15 課・文法③ ～に関する／に関して", "第 2 頁"]
+    ["第 15 課・文法⑧ ～だけじゃなく……も 教埋文法⑨同老師副詞，就開始第 16 課。", "第 3 頁（老師冇講）"]
   );
   assert(await update.evaluate(node => node.previousElementSibling.matches(".study-entry")
     && node.nextElementSibling.getAttribute("aria-labelledby") === "latest-heading"));
