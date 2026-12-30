@@ -100,14 +100,27 @@ document.addEventListener("DOMContentLoaded", () => {
   function listeningQuestions() {
     return JPY5ListeningPartTwo.questions(data.textbookQuestions, q => `<article class="textbook-answer-card"><span>${ruby(q.group)} · ${q.number}</span><h3>${ruby(q.q)}</h3>${window.JPY5ExerciseHelp?.render(`listening-source:${q.id}`)||""}<label>你的答案<textarea rows="4" data-draft="${q.id}" lang="ja" placeholder="ここに入力してください">${esc(state.drafts?.[q.id]||"")}</textarea></label><button class="secondary-button" type="button" data-reference-toggle="${q.id}" data-closed-label="答案を見る / 顯示答案">答案を見る / 顯示答案</button><div class="reference-answer" data-reference="${q.id}" hidden><b>官方答案 / 課本解答</b><p>${ruby(q.answer)}</p><small>${esc(q.explain)}</small>${december.block(december.answers[q.id],state.furigana)}</div></article>`);
   }
+  // Leave source questions and saved answer indices intact. These alternatives
+  // apply only to this supplemental exercise.
+  const revisedComprehensionOptions = {
+    c1: ["土耳其老字號的太鼓用品公司", "土耳其老字號織物公司", "在東京創立的新織物公司", "日本老字號織物公司"],
+    c2: ["市場開拓", "為本社開發新款織品", "負責管理日本工廠的生產", "為本社策劃太鼓推廣活動"]
+  };
+
   function renderSupplement() {
     stage.innerHTML = `<div class="stage-heading"><h2>自訂理解練習</h2><span>${data.comprehension.length} 題</span></div><div class="reading-question-list listening-supplement">${data.comprehension.map((q,index) => {
       const selected=state.comprehensionAnswers[q.id], answered=selected!==undefined;
-      return `<article class="reading-question" data-comprehension="${q.id}"><span>${q.kind} · ${String(index+1).padStart(2,"0")}</span><h3>${embeddedRuby(q.q)}</h3>${window.JPY5ExerciseHelp?.render(`listening-app:${q.id}`)||""}<div>${q.options.map((option,i)=>`<button data-comprehension-answer="${i}" ${answered?"disabled":""} class="${answered&&i===q.answer?"correct":answered&&i===selected&&i!==q.answer?"wrong":""}">${rubyIfJapanese(option)}</button>`).join("")}</div><p class="reading-feedback">${answered?`${selected===q.answer?"答對。":"未正確。"}${embeddedRuby(q.why)}`:""}</p></article>`;
+      const revised = revisedComprehensionOptions[q.id];
+      const options = revised || q.options;
+      const showWrongChoice = !revised || state.comprehensionChoicesRevision?.[q.id] === 1;
+      return `<article class="reading-question" data-comprehension="${q.id}"><span>${q.kind} · ${String(index+1).padStart(2,"0")}</span><h3>${embeddedRuby(q.q)}</h3>${window.JPY5ExerciseHelp?.render(`listening-app:${q.id}`)||""}<div>${options.map((option,i)=>`<button data-comprehension-answer="${i}" ${answered?"disabled":""} class="${answered&&i===q.answer?"correct":answered&&showWrongChoice&&i===selected&&i!==q.answer?"wrong":""}">${rubyIfJapanese(option)}</button>`).join("")}</div><p class="reading-feedback">${answered?`${selected===q.answer?"答對。":"未正確。"}${embeddedRuby(q.why)}`:""}</p></article>`;
     }).join("")}</div>`;
     stage.querySelectorAll("[data-comprehension-answer]").forEach(button => button.onclick = () => {
       const card=button.closest("[data-comprehension]"), q=data.comprehension.find(entry=>entry.id===card.dataset.comprehension), selected=Number(button.dataset.comprehensionAnswer), ok=selected===q.answer;
       state.comprehensionAnswers[q.id]=selected; state.attempts+=1;
+      if (revisedComprehensionOptions[q.id]) {
+        state.comprehensionChoicesRevision = { ...state.comprehensionChoicesRevision, [q.id]: 1 };
+      }
       if(ok) delete state.comprehensionMistakes[q.id]; else state.comprehensionMistakes[q.id]=(state.comprehensionMistakes[q.id]||0)+1;
       save(); render();
     });

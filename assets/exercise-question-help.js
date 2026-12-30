@@ -15,13 +15,31 @@ window.JPY5ExerciseHelp = (() => {
     return `<span class="exercise-source-page">${text}</span>`;
   }
   function markup(key, entry) {
-    if (!entry || !entry.meaning || !entry.task) return '';
+    if (!entry || (!entry.meaning && !entry.direction) || !entry.task) return '';
     const body = [['題目意思', entry.meaning], ['要做甚麼', entry.task], ['思考方向', entry.direction]].filter(([,value]) => value).map(([label,value]) => `<p><strong>${label}：</strong>${esc(value).replace(/\n/g,'<br>')}</p>`).join('');
     return `<div class="exercise-question-guidance" data-exercise-guidance="${esc(key)}">${sourceMarkup(entry.source)}<details class="exercise-question-help" data-question-help="${esc(key)}"><summary>中文解釋</summary><div lang="zh-Hant">${body}<small class="exercise-help-provenance">中文解說由應用程式編寫。</small></div></details></div>`;
   }
   function render(key, options = {}) {
     const entry = window.JPY5_EXERCISE_HELP?.entries?.[key];
     return markup(key, entry ? {...entry, ...options, source:options.source || entry.source} : null);
+  }
+  function renderQuiz(question) {
+    const key = "quiz:" + question.id;
+    const entry = window.JPY5_EXERCISE_HELP?.entries?.[key];
+    if (!entry) return '';
+    const genericStem = /^目前文法題要求[：:]|^這題問「/.test(entry.meaning);
+    const direction = {
+      meaning: "留意句尾和助詞。逐一比較選項有沒有改變原句肯定或否定的範圍、時間或語氣。",
+      formation: "先圈出空格前的詞，分清名詞、動詞或形容詞，再核對詞尾能否接上。",
+      source: "先看前後兩個分句各在說甚麼，再判斷它們的關係和句尾是否一致。",
+      register: "先想誰在跟誰說話、想達到甚麼目的，再比較選項的正式程度。",
+    }[question.kind] || "先找情境要求，再比較各選項在時間、人物關係或語氣上有甚麼差異。";
+    const decision = question.id === "dakejanaku-meaning"
+      ? "留意後半句的「も」。第二件事和前面提到的事有甚麼關係？"
+      : /^先按題目要求|提交|沒提示/.test(entry.direction ?? "") ? direction : entry.direction || direction;
+    return markup(key, {
+      ...entry, meaning: genericStem ? "" : entry.meaning, task: "點選一項便會記錄，可立即查看解析。", direction: decision,
+    });
   }
   function renderMemory({key,kind='詞語',direction='jp',prompt='',source} = {}) {
     kind = ({reading:'詞語',listening:'聆聽句子',vocabulary:'詞彙表記','reading-vocabulary':'詞語'})[kind] || kind;
@@ -65,5 +83,5 @@ window.JPY5ExerciseHelp = (() => {
   }
   if (document.readyState !== 'complete') document.addEventListener('DOMContentLoaded',mountAdverbs,{once:true});
   else queueMicrotask(mountAdverbs);
-  return {render, renderEntry:markup, renderInline, renderMemory, sourceMarkup, mountAfter};
+  return {render, renderQuiz, renderEntry:markup, renderInline, renderMemory, sourceMarkup, mountAfter};
 })();

@@ -15,16 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const help=key=>window.JPY5ExerciseHelp.render(key);
   const memory=()=>window.JPY5ExerciseHelp.renderMemory({key:`reading-memory:${state.vocabIndex}`,kind:"詞語",direction:"normal",prompt:data.vocab[state.vocabIndex%data.vocab.length][0],source:{kind:"authored",label:"應用程式單字記憶練習（參考本課閱讀）"}});
   const save=()=>JPY5.write("reading",state);
-  const kanjiRun=/[\u3400-\u9fff々〆ヶ]/;
-  function segmentedRuby(word,reading){
-    const explicit=data.furiganaSegments?.[word];
-    if(explicit)return explicit.map(([base,kana])=>kana===undefined?esc(base):`<ruby>${esc(base)}<rt>${esc(kana)}</rt></ruby>`).join("");
-    if(!kanjiRun.test(word))return esc(word);
-    const parts=word.match(/[\u3400-\u9fff々〆ヶ]+|[^\u3400-\u9fff々〆ヶ]+/g)||[word];
-    if(parts.length===1)return `<ruby>${esc(word)}<rt>${esc(reading)}</rt></ruby>`;
-    let remaining=reading;
-    return parts.map((part,index)=>{if(!kanjiRun.test(part)){if(remaining.startsWith(part))remaining=remaining.slice(part.length);return esc(part)}const next=parts.slice(index+1).find(piece=>!kanjiRun.test(piece));const length=next?Math.max(0,remaining.indexOf(next)):remaining.length;const kana=remaining.slice(0,length);remaining=remaining.slice(length);return `<ruby>${esc(part)}<rt>${esc(kana)}</rt></ruby>`}).join("");
-  }
+  const segmentedRuby = (word, reading) => window.JPY5ReadingRuby.render(word, reading, data.furiganaSegments?.[word], esc);
   function ruby(text){
     if(!state.furigana)return esc(text);
     const readings=new Map(Object.entries(data.furigana));
@@ -54,7 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function findAnswers(){
     const task=data.find[findIndex%data.find.length];
-    return shell("原文找答案",`問題 ${findIndex+1}/${data.find.length} · 點選包含答案的段落。`,`<article class="find-prompt"><h3>${esc(task.q)}</h3><p>${esc(task.hint)}</p>${help("reading-find:"+(findIndex+1))}</article><div class="find-passages">${data.paragraphs.map(p=>`<button data-find="${p.id}"><span>段落 0${p.id}</span>${ruby(p.jp)}</button>`).join("")}</div><p class="find-feedback"></p><button class="primary-button find-next" hidden>下一題 →</button>`);
+    return shell("原文找答案",`問題 ${findIndex+1}/${data.find.length} · 點選包含答案的段落。`,`<article class="find-prompt"><h3>${esc(task.q)}</h3>${task.hint?`<div class="exercise-question-guidance"><details class="exercise-question-help" data-find-hint><summary>查看提示</summary><div><p>${esc(task.hint)}</p></div></details></div>`:""}${help("reading-find:"+(findIndex+1))}</article><div class="find-passages">${data.paragraphs.map(p=>`<button data-find="${p.id}"><span>段落 0${p.id}</span>${ruby(p.jp)}</button>`).join("")}</div><p class="find-feedback"></p><button class="primary-button find-next" hidden>下一題 →</button>`);
   }
   function vocab(){
     const [jp,zh]=data.vocab[state.vocabIndex%data.vocab.length];

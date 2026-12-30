@@ -479,6 +479,7 @@
 .book-workbook .secondary-button:hover { background: var(--book-tint); border-color: var(--book-primary); }
 .book-quiz .quiz-runner { padding: 0; }
 .book-quiz .quiz-progress { color: var(--book-muted); font-size: .86rem; }
+.book-quiz #quiz-progress-text > span[lang="ja"] > ruby > rt { color: var(--book-ink); opacity: 1; }
 .book-quiz .quiz-progress button {
   min-height: 42px;
   border: 1px solid var(--book-line);
@@ -604,4 +605,73 @@
 @media (max-width: 359px) {
   .book-workbook .card-actions { gap: 4px; }
   .book-workbook .card-actions button > small { font-size: .69rem; }
+}
+
+.book-workbook:is(.book-vocabulary, .book-flashcards) { overflow: clip; }
+
+.book-workbook .book-card-toolbar {
+  position: sticky;
+  z-index: 4;
+  bottom: 0;
+  padding: 8px 0 max(5px, env(safe-area-inset-bottom));
+  background: var(--book-paper);
+}
+
+.book-workbook .book-card-toolbar :is(.card-actions, button) { margin: 0; }
+
+.book-workbook .book-card-toolbar .card-actions button {
+  min-height: 52px;
+}
+
+.book-workbook .book-card-toolbar[hidden] { display: none; }
+
+.book-workbook :is(.vocab-card-wrap, .flashcard) { scroll-margin: 10px 0 74px; }
+
+.hy-vocab-review [hidden] { display: none; }
+.book-vocabulary #vocab-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 13px;
+  color: var(--book-muted);
+  font-variant-numeric: tabular-nums;
+}
+.book-vocabulary #vocab-progress > span { white-space: nowrap; }
+.book-vocabulary #vocab-progress > small { flex-basis: 100%; font-size: .76rem; }
+
+.hy-vocab-review #vocab-progress {
+  margin-block-start: 6px;
+  color: var(--book-muted);
+  font-size: .81rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.book-card-touch-hint { display: none; }
+
+@media (pointer: coarse) {
+  .book-card-keyboard-hint { display: none; }
+  .book-card-touch-hint { display: inline; }
+}
+
+.book-card-score-details {
+  color: var(--book-muted);
+  font-size: .82rem;
+}
+
+.book-card-score-details summary {
+  align-content: center;
+  min-height: 44px;
+  color: var(--book-primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.book-card-foot > .book-card-score-details { margin-inline-end: auto; }
+
+.book-vocabulary .book-card-score-details #vocab-progress,
+.book-flashcards .book-card-score-details .book-grammar-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 13px;
+  padding-block: 0 6px;
 }

@@ -2,7 +2,11 @@
 (() => {
   const base=window.JPY5GrammarRuby;if(!base)return;
   const readings={
-  "20人": "にじゅうにん", "20日": "はつか", "人": "ひと", "初めて": "はじめて", "前": "まえ",
+  "20人": "にじゅうにん", "20日": "はつか", "5人": "ごにん", "五人": "ごにん", "6人": "ろくにん", "2人": "ふたり",
+  "一人": "ひとり", "人": (text, index) => /[0-9０-９]/u.test(text[index - 1] || "") ? null : "ひと",
+  "初めて": "はじめて", "前": "まえ",
+  "防水加工": "ぼうすいかこう", "人手不足": "ひとでぶそく", "同一人物": "どういつじんぶつ", "電車": "でんしゃ",
+  "責任者": "せきにんしゃ", "上手": "じょうず",
   "受け": "うけ", "国": "くに", "形": "けい", "得": "え", "悪く": "わるく",
   "戻さ": "もどさ", "持つ": "もつ", "授業": "じゅぎょう", "新た": "あらた", "日本": "にほん",
   "氏": "し", "決め": "きめ", "浴び": "あび", "知ら": "しら", "聞い": "きい",
@@ -16,7 +20,17 @@
     "病気":"びょうき","健康":"けんこう","外国":"がいこく","自分":"じぶん","何も":"なにも","気がついた":"きがついた","狭量":"きょうりょう","太郎":"たろう","女の子":"おんなのこ","赤く":"あかく","千恵子":"ちえこ","呼んでも":"よんでも","返事":"へんじ","お母さん":"おかあさん","話":"はなし","忘れた":"わすれた","結婚記念日":"けっこんきねんび",
     "父":"ちち","日本人":"にほんじん","背":"せ","都心":"としん","家賃":"やちん","安い":"やすい","始めた":"はじめた","上達":"じょうたつ","部屋":"へや","掃除":"そうじ","汚れている":"よごれている","約束":"やくそく","守る":"まもる","戦う":"たたかう","勝つ":"かつ","信じよう":"しんじよう","一度":"いちど","迷わないで":"まよわないで","最後":"さいご","味方":"みかた","選んだ道":"えらんだみち","授業中":"じゅぎょうちゅう","寝てたら":"ねてたら","起きて":"おきて","聞きなさい":"ききなさい","大事":"だいじ","入社式":"にゅうしゃしき","格好":"かっこう","失礼":"しつれい","着替えなさい":"きがえなさい","遊んで":"あそんで","早く":"はやく","練習":"れんしゅう","無駄遣い":"むだづかい","家を買う":"いえをかう","お金":"おかね"
   };
-  const words=Object.keys(readings).sort((a,b)=>b.length-a.length),pattern=new RegExp(words.map(word=>word.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|"),"g");
-  const decorate=html=>String(html).split(/(<ruby>.*?<\/ruby>|<[^>]+>)/g).map(part=>part.startsWith("<")?part:part.replace(pattern,word=>`<ruby>${word}<rt>${readings[word]}</rt></ruby>`)).join("");
-  window.JPY5GrammarRuby={...base,render:value=>decorate(base.render(value)),renderPrompt:(value,title)=>decorate(base.renderPrompt(value,title)),renderExample:(value,id)=>decorate(base.renderExample(value,id))};
+  const decoratePlain = base.createReadingRenderer(readings, {
+    escaped: true,
+    separatedWords: ["今後大幅", "一度決"],
+  });
+  const decorate = html => String(html).split(/(<ruby>.*?<\/ruby>|<[^>]+>)/g)
+    .map(part => part.startsWith("<") ? part : decoratePlain(part)).join("");
+  const render = value => decorate(base.render(value));
+  window.JPY5GrammarRuby = {
+    ...base,
+    render,
+    renderPrompt: (value, title) => decorate(base.renderPrompt(value, title)),
+    renderExample: (value, id) => base.renderExample(value, id, render),
+  };
 })();

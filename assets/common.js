@@ -29,8 +29,9 @@ window.JPY5 = (() => {
     element.addEventListener("click",onClick,true);
     return ()=>{element.removeEventListener("pointerdown",onPointerDown);element.removeEventListener("pointerup",onPointerUp);element.removeEventListener("pointercancel",onPointerCancel);element.removeEventListener("click",onClick,true)};
   }
-  function effectiveTheme(theme,hour=(new Date()).getHours()){return theme==="auto"?(hour>=18||hour<6?"dark":"light"):theme;} function applyTheme(theme){document.documentElement.dataset.theme=effectiveTheme(theme);document.documentElement.dataset.themePreference=theme;document.querySelectorAll("[data-theme-select]").forEach(s=>s.value=theme);} function setTheme(theme){write("theme",theme);applyTheme(theme);}
+  function effectiveTheme(theme,hour=(new Date()).getHours()){return theme==="auto"?(hour>=18||hour<6?"dark":"light"):theme;} function applyTheme(theme){document.documentElement.dataset.theme=effectiveTheme(theme);document.documentElement.dataset.themePreference=theme;document.querySelectorAll("[data-theme-select]").forEach(s=>s.value=theme);} function setTheme(theme){if(window.JPY5Theme){window.JPY5Theme.set(theme);return;}write("theme",theme);applyTheme(theme);}
   function initTheme() {
+    if (window.JPY5Theme) return;
     const theme = read("theme", "auto");
     applyTheme(theme);
     document.querySelectorAll("[data-theme-select]").forEach(s=>s.addEventListener("change",()=>setTheme(s.value))); const refreshAutoTheme=()=>{if(read("theme","auto")==="auto")applyTheme("auto")}; setInterval(refreshAutoTheme,60000); window.addEventListener("focus",refreshAutoTheme); document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshAutoTheme()});
