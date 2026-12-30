@@ -17,6 +17,16 @@ window.JPY5UnifiedReading = (() => {
     vocab: "單字練習",
     exam: "模擬考試"
   };
+  const warmupQuestions = {
+    13: "喺街見到唔識讀嘅日文招牌，你通常會點查佢嘅讀音？",
+    14: "諗起一套你睇過嘅日本動畫，你會用邊一點吸引朋友去睇？",
+    15: "試過同人分工嗎？你會點判斷一個成員有冇幫到手？",
+    16: "申請會員卡嗰陣，你最想知道對方會點用邊項個人資料？",
+    17: "屋企過節會用新曆定農曆？諗一個你熟悉嘅例子。",
+    18: "有冇一樣嘢人哋覺得好普通，你就特別想留低？點解？",
+    19: "你同朋友試過一齊整成啲咩？邊一刻令你最投入？",
+    20: "你喺邊度聽過日本傳統樂器？如果未聽過，你最想聽邊種聲？"
+  };
   const paragraphNumbers = "①②③④⑤⑥⑦⑧⑨⑩";
   const fontSizes = [1, 1.24, 1.43];
   const press = (button, pressed) => button?.setAttribute("aria-pressed", String(pressed));
@@ -164,6 +174,7 @@ window.JPY5UnifiedReading = (() => {
     const activity = tabs.querySelector('[data-reader-view="practice"]');
     const activityMode = activity.dataset.readingMode;
     const more = tabs.querySelector("[data-reader-more]");
+    let focusButton;
     let practiceMode;
     let originalScroll = 0;
     let queue = data.questions.map((question, index) => index).filter(index => state.answered[data.questions[index].id] === undefined);
@@ -231,7 +242,15 @@ window.JPY5UnifiedReading = (() => {
       more.setAttribute("aria-label", selected ? `更多練習，目前為${selected.textContent}` : "更多練習");
     }
 
+    function setReadingFocus(active) {
+      body.toggleAttribute("data-reader-focus", active);
+      if (!focusButton) return;
+      focusButton.textContent = active ? "顯示題目" : "隱藏題目";
+      focusButton.setAttribute("aria-expanded", String(!active));
+    }
+
     function setView(view, { restoreOriginal = true } = {}) {
+      if (view !== "original") setReadingFocus(false);
       const previous = body.dataset.readerViewState;
       if (!isSplit.matches && previous === "original" && view !== "original") originalScroll = window.scrollY;
       body.dataset.readerViewState = view;
@@ -350,29 +369,138 @@ window.JPY5UnifiedReading = (() => {
       const supplements = document.querySelector("#reader-teacher-supplements");
       const fullTranslationButton = stage.querySelector("[data-reader-translation]");
       const translationButtons = Array.from(stage.querySelectorAll("[data-peek-paragraph]"));
-      const setPanel = (button, shown) => {
+      const entries = new Map();
+      const status = document.createElement("p");
+      status.className = "book-sr-only";
+      status.setAttribute("role", "status");
+      stage.prepend(status);
+
+      function viewportFor(target) {
+        const viewport = window.visualViewport;
+        let top = viewport?.offsetTop ?? 0;
+        let bottom = top + (viewport?.height ?? window.innerHeight);
+        const overflow = getComputedStyle(stage).overflowY;
+        const pane = (overflow === "auto" || overflow === "scroll") && stage.scrollHeight > stage.clientHeight;
+        if (pane) {
+          const bounds = stage.getBoundingClientRect();
+          top = Math.max(top, bounds.top);
+          bottom = Math.min(bottom, bounds.bottom);
+        }
+        const dock = document.querySelector("[data-reading-dock]");
+        if (dock?.getClientRects().length) {
+          const player = dock.getBoundingClientRect();
+          const bounds = target.getBoundingClientRect();
+          if (bounds.left < player.right && bounds.right > player.left && player.bottom > top) {
+            bottom = Math.min(bottom, player.top);
+          }
+        }
+        return { top, bottom, scroller: pane ? stage : window };
+      }
+
+      function captureOrigin(button) {
+        return { button, offset: button.getBoundingClientRect().top - viewportFor(button).top };
+      }
+
+      function returnToOriginal(entry) {
+        const source = entry.origin?.button ?? entry.button;
+        const bounds = source.getBoundingClientRect();
+        const viewport = viewportFor(source);
+        const visible = bounds.top >= viewport.top && bounds.bottom <= viewport.bottom;
+        if (entry.origin || !visible) {
+          const available = Math.max(0, viewport.bottom - viewport.top - bounds.height - 8);
+          const offset = Math.min(available, Math.max(0, entry.origin?.offset ?? 12));
+          viewport.scroller.scrollBy({ top: bounds.top - viewport.top - offset, behavior: "instant" });
+        }
+        source.focus({ preventScroll: true });
+      }
+
+      function announce(button, shown) {
+        status.textContent = (shown ? "已展開" : "已收起") + button.getAttribute("aria-label");
+      }
+
+      function revealPanel(button, origin = captureOrigin(button)) {
+        const entry = entries.get(button);
+        if (!entry || entry.panel.hidden) return;
+        entry.origin = origin;
+        entry.goBack.setAttribute("aria-label", origin.button === fullTranslationButton
+          ? "返回全文翻譯按鈕" : entry.returnLabel);
+        const viewport = viewportFor(entry.bar);
+        const heading = entry.bar.getBoundingClientRect();
+        const content = entry.panel.getBoundingClientRect();
+        if (heading.top >= viewport.top && Math.min(content.bottom, content.top + 72) <= viewport.bottom - 8) {
+          if (origin.button === fullTranslationButton) status.textContent = "已展開全文翻譯";
+          else announce(button, true);
+          return;
+        }
+        viewport.scroller.scrollBy({ top: heading.top - viewport.top - 12, behavior: "instant" });
+        entry.title.focus({ preventScroll: true });
+      }
+
+      for (const button of [...translationButtons, ...noteButtons]) {
+        const panel = document.getElementById(button.getAttribute("aria-controls"));
+        const bar = document.createElement("div");
+        bar.className = "reader-panel-nav";
+        bar.hidden = true;
+        const title = document.createElement("h2");
+        title.textContent = button.getAttribute("aria-label");
+        title.tabIndex = -1;
+        const goBack = document.createElement("button");
+        goBack.type = "button";
+        goBack.textContent = "返回原文";
+        bar.append(title, goBack);
+        panel.before(bar);
+        const paragraph = button.dataset.peekParagraph ?? button.dataset.peekNotes;
+        const returnLabel = "返回第 " + paragraph + " 段原文";
+        goBack.setAttribute("aria-label", returnLabel);
+        const entry = { panel, bar, title, goBack, button, returnLabel, origin: null };
+        entries.set(button, entry);
+        goBack.addEventListener("click", () => returnToOriginal(entry));
+      }
+
+      function setPanel(button, shown) {
+        const entry = entries.get(button);
         press(button, shown);
-        document.getElementById(button.getAttribute("aria-controls")).hidden = !shown;
-      };
+        button.setAttribute("aria-expanded", String(shown));
+        entry.panel.hidden = entry.bar.hidden = !shown;
+        if (!shown) {
+          entry.origin = null;
+          entry.goBack.setAttribute("aria-label", entry.returnLabel);
+        }
+      }
+
       function syncTranslations() {
         press(fullTranslationButton, fullTranslation);
         translationButtons.forEach(button =>
           setPanel(button, localTranslations.get(button.dataset.peekParagraph) ?? fullTranslation));
       }
       fullTranslationButton.onclick = () => {
+        const origin = captureOrigin(fullTranslationButton);
         fullTranslation = !fullTranslation;
         localTranslations.clear();
         syncTranslations();
+        if (fullTranslation && translationButtons.length) revealPanel(translationButtons[0], origin);
+        else status.textContent = "已收起全文翻譯";
       };
       translationButtons.forEach(button => {
         button.onclick = () => {
-          localTranslations.set(button.dataset.peekParagraph, button.getAttribute("aria-pressed") !== "true");
+          const origin = captureOrigin(button);
+          const shown = button.getAttribute("aria-pressed") !== "true";
+          localTranslations.set(button.dataset.peekParagraph, shown);
           syncTranslations();
+          if (shown) revealPanel(button, origin);
+          else announce(button, false);
         };
       });
       noteButtons.forEach(button => {
-        button.onclick = () => setPanel(button, button.getAttribute("aria-pressed") !== "true");
+        button.onclick = () => {
+          const origin = captureOrigin(button);
+          const shown = button.getAttribute("aria-pressed") !== "true";
+          setPanel(button, shown);
+          if (shown) revealPanel(button, origin);
+          else announce(button, false);
+        };
       });
+
       syncTranslations();
       if (route === "teacher") {
         noteButtons.forEach(button => setPanel(button, true));
@@ -443,6 +571,28 @@ window.JPY5UnifiedReading = (() => {
         link.textContent = `第 ${entry} 課 · ${title}`;
         return link;
       }));
+      focusButton = document.createElement("button");
+      focusButton.type = "button";
+      focusButton.className = "reader-focus-toggle";
+      focusButton.setAttribute("aria-controls", "reader-practice");
+      document.querySelector(".reader-header-actions").prepend(focusButton);
+      setReadingFocus(false);
+      focusButton.onclick = () => {
+        const active = !body.hasAttribute("data-reader-focus");
+        const stageTop = stage.getBoundingClientRect().top;
+        const paragraph = stage.scrollTop > 0 && Array.from(stage.querySelectorAll("[data-reading-paragraph]"))
+          .find(node => node.getBoundingClientRect().bottom > stageTop + 12);
+        const top = paragraph ? paragraph.getBoundingClientRect().top - stageTop : 0;
+        if (active) setView("original", { restoreOriginal: false });
+        setReadingFocus(active);
+        if (paragraph) {
+          const newTop = paragraph.getBoundingClientRect().top - stage.getBoundingClientRect().top;
+          stage.scrollTop += newTop - top;
+        }
+      };
+      isSplit.addEventListener("change", () => {
+        if (!isSplit.matches) setReadingFocus(false);
+      });
       const sources = document.querySelector(".reader-source-dialog");
       const sourceButton = document.querySelector("[data-reader-sources]");
       sourceButton.onclick = () => sources.showModal();
@@ -468,6 +618,47 @@ window.JPY5UnifiedReading = (() => {
       });
     }
 
+    function addReadingWarmup() {
+      const question = warmupQuestions[lesson];
+      const heading = stage.querySelector(".reader-article-heading");
+      const lastParagraph = [...stage.querySelectorAll("[data-reading-paragraph]")].at(-1);
+      if (!question || !heading || !lastParagraph) return;
+
+      const warmup = document.createElement("aside");
+      warmup.className = "reader-warmup";
+      warmup.dataset.readerWarmup = "";
+      warmup.setAttribute("aria-label", "讀前諗一諗");
+      const prompt = document.createElement("p");
+      const title = document.createElement("strong");
+      title.textContent = "讀前諗一諗";
+      prompt.append(title, question);
+      const activityButton = document.createElement("button");
+      activityButton.type = "button";
+      activityButton.append("課本「");
+      const name = document.createElement("span");
+      name.lang = "ja";
+      name.textContent = "考えてみよう";
+      activityButton.append(name, "」");
+      activityButton.addEventListener("click", () => {
+        changeMode(activityMode);
+        const target = practice.querySelector(".textbook-activity-group > header > h2, .ch14-textbook-section > header > h2")
+          || document.getElementById("reader-practice");
+        if (!target) return;
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ behavior: "instant", block: "nearest" });
+      });
+      warmup.append(prompt, activityButton);
+      heading.after(warmup);
+
+      const reflection = document.createElement("p");
+      reflection.className = "reader-warmup reader-reflection";
+      const reflectionTitle = document.createElement("strong");
+      reflectionTitle.textContent = "讀完回想";
+      reflection.append(reflectionTitle, "搵一句原文，諗吓同你讀前嘅想法有咩相同或者唔同。");
+      lastParagraph.after(reflection);
+    }
+
     function start() {
       const params = new URLSearchParams(location.search);
       const hash = location.hash.slice(1);
@@ -479,6 +670,7 @@ window.JPY5UnifiedReading = (() => {
       state.mode = explicitPractice ? route : activityMode;
 
       stage.innerHTML = withRuby(original);
+      if (!location.search && !hash) addReadingWarmup();
       openPreview = createPreview();
       bindPassage(route, hash);
       bindHeader();

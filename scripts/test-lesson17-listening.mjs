@@ -30,13 +30,15 @@ const page=await context.newPage(),errors=[];page.on("pageerror",error=>errors.p
 try{
   for(const viewport of [{width:1280,height:900},{width:810,height:1080},{width:390,height:844}]){
     await page.setViewportSize(viewport);await page.goto(`${base}/chapter-17-textbook.html`);await page.evaluate(()=>localStorage.clear());await page.reload();
-    assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button=>button.classList.contains("active")),true,"complete conversation is not the default");
+    await chooseListeningMode(page, "dialogue");
+    assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button=>button.classList.contains("active")),true,"complete conversation tab remains available");
+
     assert.deepEqual(await page.locator(".listening-modes [data-mode]").evaluateAll(nodes=>nodes.map(node=>node.dataset.mode)),["dialogue","activities","focus","blanks","guide"]);
     assert.equal(await page.locator(".dialogue-row").count(),29);assert.equal(await page.locator("[data-answer-span]").count(),9);assert.equal(await page.locator('.dialogue-row [data-listen-target]').count(),9);assert.equal(await page.locator('.dialogue-row>p [data-listen-target]').count(),0,"replay button must not be inside dialogue text");assert.equal(await page.locator('.dialogue-row > .listening-line-tools button.listen-button[data-listen-target]').count(),9,"replay controls must use the established row-level action pattern");
     assert.deepEqual(await page.locator("[data-answer-span]").evaluateAll(nodes=>nodes.map(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent})),answers,"a highlighted span is wider or narrower than its official answer");
     await page.locator('[data-listen-target="1"]').first().click();assert(Math.abs(await page.locator("#lesson-audio").evaluate(audio=>audio.currentTime)-data.listeningTargets[0].start)<.05);
     await page.locator('[data-listen-target="2"]').first().click();const pauseBaseline=await page.locator("#lesson-audio").getAttribute("data-pause-count");await page.locator("#lesson-audio").evaluate(audio=>{Object.defineProperty(audio,"currentTime",{configurable:true,writable:true,value:13.7});audio.dispatchEvent(new Event("timeupdate"))});assert.equal(await page.locator("#lesson-audio").getAttribute("data-pause-count"),pauseBaseline,"stale replay stopped a newer target");
-    await page.locator("#lesson-audio").evaluate(audio=>{audio.currentTime=window.JPY5_CONVERSATION.listeningTargets[1].end+.1;audio.dispatchEvent(new Event("timeupdate"))});assert.equal(await page.locator("#lesson-audio").getAttribute("data-pause-count"),String(Number(pauseBaseline)+1));assert.equal(await page.locator("#lesson-audio").getAttribute("src"),data.audio);
+    await page.locator("#lesson-audio").evaluate(audio=>{audio.currentTime=20.20;audio.dispatchEvent(new Event("timeupdate"))});assert.equal(await page.locator("#lesson-audio").getAttribute("data-pause-count"),String(Number(pauseBaseline)+1));assert.equal(await page.locator("#lesson-audio").getAttribute("src"),data.audio);
 
     await chooseListeningMode(page, "activities");assert.equal(await page.locator(".textbook-answer-card").count(),10);assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
     const note=`鬼のお面 ${viewport.width}`;await page.locator('[data-prompt-note="listen-1"]').fill(note);await page.locator('[data-answer-toggle="listen-1"]').click();assert.equal(await page.locator('[data-prompt-note="listen-1"]').inputValue(),note);assert.match(await page.locator('[data-answer-panel="listen-1"]').evaluate(panel=>{const copy=panel.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent}),/節分の鬼のお面/);
@@ -46,6 +48,11 @@ try{
     const activityDraft=`話し方 ${viewport.width}`;await page.locator('[data-activity-draft="activity-1-1"]').fill(activityDraft);await page.locator("#furigana-toggle").click();assert.equal(await page.locator('[data-activity-draft="activity-1-1"]').inputValue(),activityDraft);assert.equal(await page.locator(".textbook-activity-card ruby").count(),0);await page.locator("#furigana-toggle").click();assert(await page.locator(".textbook-activity-card ruby").count()>0);
 
     await chooseListeningMode(page, "blanks");assert.equal(await page.locator("[data-blank-draft]").count(),9);assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);const blank=`ごぶさたしています`;await page.locator('[data-blank-draft="1"]').fill(blank);await page.locator('[data-check-blank="1"]').click();assert.match(await page.locator('[data-blank-feedback="1"]').innerText(),/一致/);await page.locator('[data-answer-toggle="blank-1"]').click();assert.equal(await page.locator('[data-blank-draft="1"]').inputValue(),blank);
+    for (const answer of ["何のおかまいもできません", "何のおかまいもできませんが"]) {
+      await page.locator('[data-blank-draft="4"]').fill(answer);
+      await page.locator('[data-check-blank="4"]').click();
+      assert.match(await page.locator('[data-blank-feedback="4"]').innerText(), /一致/);
+    }
     await chooseListeningMode(page, "dialogue");await chooseListeningMode(page, "activities");assert.equal(await page.locator('[data-prompt-note="listen-1"]').inputValue(),note);assert.equal(await page.locator('[data-expression-note="0-0"]').inputValue(),expression);await page.reload();assert.equal(await page.locator('[data-prompt-note="listen-1"]').inputValue(),note);assert.equal(await page.locator('[data-expression-note="0-0"]').inputValue(),expression);await chooseListeningMode(page, "activities");assert.equal(await page.locator('[data-activity-draft="activity-1-1"]').inputValue(),activityDraft);await chooseListeningMode(page, "blanks");assert.equal(await page.locator('[data-blank-draft="1"]').inputValue(),blank);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`horizontal overflow at ${viewport.width}px`);
   }

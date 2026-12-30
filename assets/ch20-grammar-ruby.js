@@ -1,9 +1,12 @@
 // Lesson 20 ruby and target highlighting, audited against g_2_20.pdf pp. 1–5.
 // Supplemental readings are included alongside those in the handout.
 (() => {
-  const escape=window.JPY5GrammarRuby.escape;
+  const { escape, createReadingRenderer, highlightOnce } = window.JPY5GrammarRuby;
   const readings={
-  "万": "まん", "以来": "いらい", "別れ": "わかれ", "寝込ん": "ねこん", "引っ越し": "ひっこし",
+  大学院:"だいがくいん", 家族:"かぞく", 家探し:"いえさがし", 何冊:"なんさつ", 何日:"なんにち",
+    卒業論文:"そつぎょうろんぶん", 田中:"たなか", 記事:"きじ",
+    話し合う:"はなしあう", 話し合った:"はなしあった", 話し合って:"はなしあって", 話し合い:"はなしあい",
+    "万": "まん", "以来": "いらい", "別れ": "わかれ", "寝込ん": "ねこん", "引っ越し": "ひっこし",
   "思い": "おもい", "来ない": "こない", "歌": "うた", "生まれ": "うまれ", "行って": "いって",
   "言われ": "いわれ", "辞書形": "じしょけい", "違い": "ちがい", "開け": "あけ", "鳴っ": "なっ",
     彼:"かれ",先生:"せんせい",基礎:"きそ",学んだ:"まなんだ",指導:"しどう",生徒:"せいと",伸び伸び:"のびのび",自分:"じぶん",作品:"さくひん",作り出して:"つくりだして",
@@ -21,17 +24,8 @@
     開けた:"あけた",猫:"ねこ",飛び込んで:"とびこんで",有名:"ゆうめい",横柄:"おうへい",態度:"たいど",取る:"とる",試験終了:"しけんしゅうりょう",鳴った:"なった",教室:"きょうしつ",騒がしく:"さわがしく",注射:"ちゅうしゃ",患者:"かんじゃ",痙攣:"けいれん",
     手紙:"てがみ",病気:"びょうき",限らない:"かぎらない",日記:"にっき",読む:"よむ",許せない:"ゆるせない",野菜:"やさい",食べない:"たべない"
   };
-  const words=Object.keys(readings).sort((a,b)=>b.length-a.length);
-  const rx=new RegExp(words.map(word=>word.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|"),"g");
-  function render(value){
-    const text=String(value??"");let output="",last=0;
-    for(const match of text.matchAll(rx)){
-      output+=escape(text.slice(last,match.index));
-      output+=`<ruby>${escape(match[0])}<rt>${escape(readings[match[0]])}</rt></ruby>`;
-      last=match.index+match[0].length;
-    }
-    return (output+escape(text.slice(last))).replaceAll("\n","<br>");
-  }
+  const read = createReadingRenderer(readings, { separatedWords: ["田中先生", "毎日日記", "毎日記事", "間悩"] });
+  const render = value => read(value).replaceAll("\n", "<br>");
   const targets={
     nomotode:["のもとで"],sou:["そう"],zo:["ぞ"],todoujini:["と同時に"],
     shikanakatta:["しかなかった","しかない"],sue:["末に","末"],teirai:["て以来","で以来"],kurai:["くらい","ぐらい"],
@@ -40,9 +34,8 @@
   };
   function renderExample(value,id){
     const text=String(value??""),target=(targets[id]||[]).find(choice=>text.includes(choice));
-    if(!target)return render(text);
-    const at=text.indexOf(target);
-    return render(text.slice(0,at))+`<mark class="grammar-target">${render(target)}</mark>`+render(text.slice(at+target.length));
+    const html = render(text);
+    return target ? highlightOnce(html, target) : html;
   }
-  window.JPY5GrammarRuby={escape,render,renderExample,renderPrompt:render,renderTitleInText:render};
+  window.JPY5GrammarRuby={escape,createReadingRenderer,render,renderExample,renderPrompt:render,renderTitleInText:render};
 })();

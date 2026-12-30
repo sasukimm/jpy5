@@ -28,6 +28,13 @@ async function setup(mode){
 async function open(page,n){await page.goto(base+`chapter-${n}-reading.html`);await showReadingTranslation(page);}
 const lessons=(process.env.JPY5_SPEED_LESSONS||'13,14,15,16,17,18,19,20').split(',').map(Number);
 const selector='[data-reading-playback-speed]',audio='[data-reading-paragraph-audio]';
+async function showSpeed(page){
+ const speed=page.locator(selector);
+ if(!await speed.isVisible())await page.locator('[data-dock-settings]').click();
+ await speed.waitFor();
+ return speed;
+}
+async function setSpeed(page,rate){await (await showSpeed(page)).selectOption(String(rate));}
 async function playing(page){await page.waitForFunction(()=>{const a=document.querySelector('[data-reading-paragraph-audio]');return !a.paused&&!a.seeking&&a.readyState>=2})}
 async function stopAt(page,c){await page.waitForFunction(()=>document.querySelector('[data-reading-paragraph-audio]').paused);const raw=await page.evaluate(()=>window.rawPauses.at(-1));assert(raw>=c.end-.01&&raw<c.end+.1,`${c.id} stop ${raw} / ${c.end}`);assert(Math.abs(await page.locator(audio).evaluate(a=>a.currentTime)-c.end)<.05);assert.equal(await page.locator('[data-reading-sentence][aria-pressed="true"]').count(),0);return raw-c.end;}
 try{
@@ -39,7 +46,7 @@ try{
   assert.equal(await page.getByLabel('播放速度').count(),1);
   const clips=await page.evaluate(()=>window.JPY5_READING_SENTENCE_AUDIO.sentences),c=[...clips].sort((a,b)=>(a.end-a.start)-(b.end-b.start))[0];
   for(const rate of rates){
-   await page.locator(selector).selectOption(String(rate));
+   await setSpeed(page,rate);
    await page.locator(`[data-reading-sentence="${c.id}"]`).click();await playing(page);
    const state=await page.locator(audio).evaluate(a=>({rate:a.playbackRate,pitch:a.preservesPitch}));assert.equal(state.rate,rate);assert.equal(state.pitch,true);
    assert.equal(await page.locator('.reading-audio-workspace audio[controls]').evaluate(a=>a.playbackRate),rate);
@@ -48,32 +55,32 @@ try{
    results.push({lesson:n,rate,overshoot:await stopAt(page,c)});
   }
   if(n===20){
-   for(const rate of rates){await page.locator(selector).selectOption(String(rate));await page.locator(`[data-reading-sentence="${c.id}"]`).click();await playing(page);results.push({natural:true,lesson:n,rate,overshoot:await stopAt(page,c)});}
+   for(const rate of rates){await setSpeed(page,rate);await page.locator(`[data-reading-sentence="${c.id}"]`).click();await playing(page);results.push({natural:true,lesson:n,rate,overshoot:await stopAt(page,c)});}
    const long=clips.find(c=>c.end-c.start>7);
    for(const [from,to] of [[.25,2],[2,.25]]){
-    await page.locator(selector).selectOption(String(from));await page.locator(`[data-reading-sentence="${long.id}"]`).click();await playing(page);
+    await setSpeed(page,from);await page.locator(`[data-reading-sentence="${long.id}"]`).click();await playing(page);
     await page.locator(audio).evaluate((a,end)=>a.currentTime=end-.65,long.end);
-    await page.locator(selector).selectOption(String(to));results.push({change:[from,to],overshoot:await stopAt(page,long)});
+    await setSpeed(page,to);results.push({change:[from,to],overshoot:await stopAt(page,long)});
    }
   }
   await page.locator('.reading-audio-workspace audio[controls]').evaluate(a=>a.playbackRate=1.25);
   await page.waitForFunction(()=>document.querySelector('[data-reading-playback-speed]').value==='1.25');
   assert.equal(await page.locator(audio).evaluate(a=>a.playbackRate),1.25);
-  await page.locator(selector).selectOption('1.75');
+  await setSpeed(page,'1.75');
   await page.evaluate(()=>{const buttons=[...document.querySelectorAll('[data-reading-sentence]')];for(let i=0;i<60;i++)buttons[i%buttons.length].click();buttons[0].click()});await playing(page);
   assert.equal(await page.locator(audio).evaluate(a=>a.playbackRate),1.75);assert.equal(await page.locator('[data-reading-sentence][aria-pressed="true"]').count(),1);
   await page.locator('[data-reading-sentence]').first().click();await playing(page);
   await page.locator('[data-reading-play="1"]').click();await playing(page);assert.equal(await page.locator(audio).evaluate(a=>a.playbackRate),1.75);
   await page.locator('.reading-audio-workspace audio[controls]').evaluate(a=>a.play());await page.waitForFunction(()=>document.querySelector('[data-reading-paragraph-audio]').paused);
   assert.equal(await page.locator('.reading-audio-workspace audio[controls]').evaluate(a=>a.playbackRate),1.75);
-  await page.locator(selector).selectOption('.5'.replace(/^\./,'0.'));assert.equal(await page.locator('.reading-audio-workspace audio[controls]').evaluate(a=>a.paused),false);
+  await setSpeed(page,.5);assert.equal(await page.locator('.reading-audio-workspace audio[controls]').evaluate(a=>a.paused),false);
   await page.locator('.reading-audio-workspace audio[controls]').evaluate(a=>a.pause());
-  await page.locator(selector).selectOption('1.75');await page.reload();assert.equal(await page.locator(selector).inputValue(),'1.75');
-  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});assert(await page.locator(selector).evaluate(el=>{const r=el.getBoundingClientRect();return r.height>=44&&r.left>=0&&r.right<=innerWidth}));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+  await setSpeed(page,'1.75');await page.reload();assert.equal(await page.locator(selector).inputValue(),'1.75');
+  for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});await showSpeed(page);assert(await page.locator(selector).evaluate(el=>{const r=el.getBoundingClientRect();return r.height>=44&&r.left>=0&&r.right<=innerWidth}));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
   if(n===20){
    const abort=route=>route.abort('failed');
    await page.route('**/*.mp3',abort);await open(page,n);
-   await page.locator(selector).selectOption('2');
+   await setSpeed(page,'2');
    await page.locator('[data-reading-sentence]').first().click();
    await page.waitForFunction(()=>Boolean(document.querySelector('[data-reading-paragraph-audio]').error));
    await page.waitForFunction(()=>!document.querySelector('[data-reading-sentence][aria-pressed="true"]'));
@@ -87,6 +94,6 @@ try{
   console.log(`PASS lesson ${n}: eight rates, stops, repeat/switch, paragraph/full-track, reload and responsive control`);
  }
  assert.deepEqual(errors,[]);await mkdir('tmp/reading-speed',{recursive:true});await page.locator('.reading-audio-workspace').scrollIntoViewIfNeeded();await page.screenshot({path:'tmp/reading-speed/desktop.png'});await page.setViewportSize({width:390,height:844});await page.screenshot({path:'tmp/reading-speed/phone.png'});await page.close();
- for(const mode of ['invalid','blocked']){const p=await setup(mode);await open(p,13);assert.equal(await p.locator(selector).inputValue(),'1');await p.locator(selector).selectOption('2');await p.locator('[data-reading-sentence]').first().click();await playing(p);assert.equal(await p.locator(audio).evaluate(a=>a.playbackRate),2);await p.close();console.log(`PASS ${mode} storage: safe default and working playback`)}
+ for(const mode of ['invalid','blocked']){const p=await setup(mode);await open(p,13);assert.equal(await p.locator(selector).inputValue(),'1');await setSpeed(p,'2');await p.locator('[data-reading-sentence]').first().click();await playing(p);assert.equal(await p.locator(audio).evaluate(a=>a.playbackRate),2);await p.close();console.log(`PASS ${mode} storage: safe default and working playback`)}
  await writeFile(process.env.JPY5_SPEED_LESSONS?'tmp/reading-speed/extra-results.json':'tmp/reading-speed/results.json',JSON.stringify(results,null,2));console.log(`PASS ${results.length} native end-boundary checks; max overshoot ${Math.max(...results.map(r=>r.overshoot)).toFixed(4)}s`);
 }finally{await browser.close();server.close()}

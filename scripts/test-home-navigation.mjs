@@ -42,7 +42,7 @@ const expectedSiteLabels = ["首頁", "課程", "文章", "期中溫習"];
 const activeSiteLink = file => file.startsWith("chapter-") ? "index.html#lessons" : file.startsWith("article-") ? "articles.html" : file;
 
 const rootPages = (await readdir(".")).filter(file => file.endsWith(".html"));
-assert.equal(rootPages.length, 112);
+assert.equal(rootPages.length, 117);
 for (const file of rootPages) {
   const html = await readFile(file, "utf8");
   const navs = [...html.matchAll(/<nav class="site-nav" aria-label="網站導覽">([\s\S]*?)<\/nav>/g)];
@@ -62,7 +62,7 @@ const sections = modules.slice(0, 5);
 const groupOf = { flashcards: "notes", quiz: "review", history: "review" };
 const secondaryOf = { notes: ["notes", "flashcards"], review: ["review", "quiz", "history"] };
 const submenuLabels = {
-  vocabulary: ["生字卡", "詞表與搜尋", "老師副詞"],
+  vocabulary: ["生字卡", "情境回想", "詞表與搜尋", "老師副詞"],
   notes: ["文法筆記", "記憶卡"],
   reading: ["課文", "課本活動", "更多練習"],
   textbook: ["完整會話", "課本活動", "更多練習"],
@@ -113,7 +113,7 @@ for (const post of posts) {
 const sandbox = { self: {} };
 vm.runInNewContext(await readFile("assets/offline-assets.js", "utf8"), sandbox);
 const files = new Set([...sandbox.self.JPY5_OFFLINE_MANIFEST.assets, "assets/offline-assets.js", "sw.js"]);
-const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".webp": "image/webp" };
 const server = createServer(async (request, response) => {
   const pathname = new URL(request.url, "http://localhost").pathname;
   const file = pathname === "/jpy5/" ? "index.html" : pathname.slice("/jpy5/".length);
@@ -158,14 +158,15 @@ async function waitForVisit(page, lesson, module) {
   }, { key: visitKey, lesson, module });
 }
 async function assertClassUpdate(page) {
-  const update = page.getByRole("region", { name: "課堂更新" });
+  const update = page.getByRole("region", { name: "跟班進度" });
   assert.equal(await update.locator("time").getAttribute("datetime"), "2026-12-27");
   assert.equal(await update.locator("time").innerText(), "27 Dec 2026");
   assert.deepEqual(await update.locator("dt").allInnerTexts(), ["課堂進度", "宿題"]);
-  assert.deepEqual(
-    (await update.locator("dd").allInnerTexts()).map(text => text.replace(/\s+/g, " ")),
-    ["第 15 課・文法⑧ ～だけじゃなく……も 教埋文法⑨同老師副詞，就開始第 16 課。", "第 3 頁（老師冇講）"]
-  );
+  assert.equal(await update.locator("dd").count(), 2);
+  assert.equal((await update.locator("dd").first().innerText()).replace(/\s+/g, " "),
+    "第 15 課・文法⑧ ～だけじゃなく……も 教埋文法⑨同老師副詞，就開始第 16 課。");
+  assert.equal(await update.locator("[data-hy-homework-original]").innerText(), "第 3 頁（老師冇講）");
+  assert.equal(await update.locator(".hy-homework-status").innerText(), "待老師確認");
   assert(await update.evaluate(node => node.previousElementSibling.matches(".study-entry")
     && node.nextElementSibling.getAttribute("aria-labelledby") === "latest-heading"));
 }
@@ -271,7 +272,7 @@ try {
   assert.equal(await page.locator(".book-secondary-nav [aria-current=page]").innerText(), "測驗紀錄");
   await page.locator(".book-study-header .site-utilities > summary").click();
   await siteLinks.first().click();
-  await resume.filter({ hasText: "繼續上次開啟的頁面" }).waitFor();
+  await resume.filter({ hasText: "繼續" }).waitFor();
   await assertClassChoice();
   assert.equal(await resume.getAttribute("href"), "chapter-17-history.html");
   assert.match(await resume.innerText(), /第 17 課・測驗紀錄/);
@@ -292,7 +293,7 @@ try {
   await page.locator(".post-card a").first().click();
   assert.deepEqual(await storedVisit(page), beforeArticles);
   await page.locator(".reader-returns a").last().click();
-  await resume.filter({ hasText: "繼續上次開啟的頁面" }).waitFor();
+  await resume.filter({ hasText: "繼續" }).waitFor();
   await assertClassChoice();
   assert.deepEqual(await storedVisit(page), beforeArticles);
 
@@ -302,6 +303,27 @@ try {
       await goto(page, navigation.routes[lesson][module]);
       await waitForVisit(page, lesson, module);
       await assertHomeIcon();
+      if (module === "textbook") {
+        const focused = page.locator("#hy-listening-panel");
+        const complete = focused.getByRole("button", { name: "完整會話及原稿" });
+        const transcript = page.locator("#conversation-stage");
+        assert(await focused.isVisible(), "question-first listening is the fresh entry");
+        assert(await complete.isVisible(), "complete conversation route is visibly offered");
+        assert((await complete.boundingBox()).height >= 44);
+        assert.equal(await page.locator(".listening-modes [aria-pressed=true], .listening-modes .active").count(), 0);
+        assert(!await transcript.isVisible(), "no complete transcript before the learner asks for it");
+        await complete.click();
+        assert(!await focused.isVisible());
+        assert(await transcript.isVisible());
+        assert(await transcript.locator(".stage-heading h2").evaluate(node => node === document.activeElement));
+        assert(await page.locator("#lesson-audio").evaluate(node => node.paused));
+        const back = page.getByRole("button", { name: "先聽後揭稿", exact: true });
+        assert(await back.isVisible());
+        await back.click();
+        assert(await focused.isVisible());
+        assert(!await transcript.isVisible());
+        await complete.click();
+      }
       await checkStudyRows(page, module);
       await assertSiteNavigation(page, navigation.routes[lesson][module]);
       if (module === "reading") {
@@ -453,7 +475,22 @@ try {
     assert.match(await target.locator(".reader-heading").innerText(), new RegExp(post.category));
     assert.equal(await target.locator("footer .source-credit").count(), 0);
     const related = await links(target.locator(".reader-practice a"));
-    assert(related.length >= 1 && related.every(file => Object.values(navigation.routes).some(routes => Object.values(routes).includes(file))));
+    const precise = new Map([
+      ["chapter-18-notes.html#ch18-grammar-koso", "#ch18-grammar-koso"],
+      ...[18, 19, 20].map(lesson => [`chapter-${lesson}-textbook.html?mode=listen-first`, "#hy-listening-panel"]),
+    ]);
+    assert(related.length >= 1 && related.every(file => precise.has(file)
+      || Object.values(navigation.routes).some(routes => Object.values(routes).includes(file))));
+    for (const href of related.filter(file => precise.has(file))) {
+      const linked = await target.context().newPage();
+      try {
+        const expected = new URL(href, target.url());
+        const response = await linked.goto(expected.href);
+        assert.equal(response.status(), 200);
+        assert.equal(linked.url(), expected.href);
+        assert(await linked.locator(precise.get(href)).isVisible(), href);
+      } finally { await linked.close(); }
+    }
     assert.deepEqual(await links(target.locator(".reader-returns a")), ["articles.html", "index.html"]);
   }
   async function openFilters(target) {
@@ -495,7 +532,10 @@ try {
     for (const query of ["諺語", "といった", "  ～たて  ", "第 １４ 課"]) {
       await search.fill(query);
       const normalized = query.normalize("NFKC").trim().toLowerCase();
-      const expected = sortedPosts.filter(post => `${post.title} ${post.summary}`.normalize("NFKC").trim().toLowerCase().includes(normalized));
+      const bodyOnly = new Map([["といった", "lesson-14-patterns-in-four-groups"], ["~たて", "study-routine"]]);
+      await target.locator("[data-archive-body-ready]").waitFor();
+      const expected = sortedPosts.filter(post => post.slug === bodyOnly.get(normalized)
+        || `${post.title} ${post.summary}`.normalize("NFKC").trim().toLowerCase().includes(normalized));
       assert(expected.length > 0);
       assert.deepEqual(await links(visible.locator("a")), expected.map(readerPath));
     }
@@ -617,6 +657,27 @@ try {
   await assertSampledCards(page, sampleFixture);
   assert(await page.locator(".site-header .brand").evaluate(node => node === document.activeElement), "pending render preserves focus outside the list");
   await page.unroute("**/assets/posts.json", delayedHome);
+  let releaseStoredMetadata;
+  const storedGate = new Promise(resolve => { releaseStoredMetadata = resolve; });
+  const delayedReload = async route => { await storedGate; await route.fulfill({ json: sampleFixture }); };
+  await page.route("**/assets/posts.json", delayedReload);
+  const retained = await links(fallbackLinks);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  assert.deepEqual(await links(fallbackLinks), retained, "saved cards hydrate in the same order before the request returns");
+  const focusedStored = await fallbackLinks.first().elementHandle();
+  await focusedStored.focus();
+  const storedResponse = page.waitForResponse(response => response.url().endsWith("/assets/posts.json"));
+  releaseStoredMetadata();
+  await (await storedResponse).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.locator("[data-posts-ready]").count(), 0, "identical metadata also waits while a saved card has focus");
+  assert(await focusedStored.evaluate(node => node === document.activeElement && node.isConnected));
+  await fallbackLinks.nth(1).focus();
+  assert.equal(await page.locator("[data-posts-ready]").count(), 0);
+  await page.locator(".site-header .brand").focus();
+  await page.locator("[data-posts-ready]").waitFor();
+  assert.deepEqual(await links(fallbackLinks), retained);
+  await page.unroute("**/assets/posts.json", delayedReload);
   console.log("PASS newest-15 random sampling, deterministic boundary/tie-break, small collections, stable pageshow and delayed keyboard focus");
   const optionalFixture = route => route.fulfill({ json: [
     { ...firstPost, slug: "fixture-legacy", title: "Dictogloss ABC", topic: undefined, lesson: undefined },

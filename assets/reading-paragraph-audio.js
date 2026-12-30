@@ -25,10 +25,11 @@ document.addEventListener("DOMContentLoaded", () => {
         <span data-dock-label role="status">課本原聲 · 全文</span>
         <span data-dock-time aria-hidden="true">0:00 / 0:00</span>
       </div>
-      <input type="range" data-dock-progress aria-label="朗讀進度" min="0" max="1" step="any" value="0">
+      <button type="button" data-dock-settings aria-expanded="false" aria-controls="reading-dock-seek reading-dock-speed reading-dock-repeat">播放設定</button>
+      <input type="range" id="reading-dock-seek" data-dock-progress aria-label="朗讀進度" min="0" max="1" step="any" value="0">
     </div>
-    <div class="reading-audio-dock-speed"></div>
-    <button type="button" class="reading-audio-dock-loop" data-dock-loop aria-label="單句重播" aria-pressed="false" title="單句重播">🔁 句</button>
+    <div id="reading-dock-speed" class="reading-audio-dock-speed"></div>
+    <button type="button" id="reading-dock-repeat" class="reading-audio-dock-loop" data-dock-loop aria-label="單句重播" aria-pressed="false" title="單句重播">🔁 句</button>
     <button type="button" class="reading-audio-dock-full" data-dock-full aria-label="返回全文播放" title="返回全文播放" hidden>全文</button>`;
   workspace.append(dock);
   window.JPY5PlaybackSpeed.attach([fullAudio, audio], dock.querySelector(".reading-audio-dock-speed"));
@@ -39,6 +40,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const progress = dock.querySelector("[data-dock-progress]");
   const loop = dock.querySelector("[data-dock-loop]");
   const full = dock.querySelector("[data-dock-full]");
+  const settings = dock.querySelector("[data-dock-settings]");
+  const floating = matchMedia("(width < 960px)");
   const sentenceTiming = window.JPY5_READING_SENTENCE_AUDIO;
   const sentences = sentenceTiming?.src === timing.src ? sentenceTiming.sentences : [];
   const sentenceById = new Map(sentences.map(clip => [clip.id, clip]));
@@ -54,6 +57,42 @@ document.addEventListener("DOMContentLoaded", () => {
   let fullRequest = 0;
   let fullAttempted = false;
   let fullError = false;
+
+  function revealAboveDock(target) {
+    if (!floating.matches || !stage.contains(target)) return;
+    const rect = target.getBoundingClientRect();
+    const dockTop = dock.getBoundingClientRect().top;
+    if (rect.top < innerHeight && rect.bottom > dockTop - 8 && rect.height < dockTop) {
+      window.scrollBy({ top: rect.bottom - dockTop + 8, behavior: "instant" });
+    }
+  }
+
+  function revealReadingStart(paragraph) {
+    const card = stage.querySelector('[data-reading-paragraph="' + paragraph + '"]');
+    const firstLine = card?.querySelector("[data-reading-sentence]") ?? card?.querySelector(".translation-original");
+    if (!floating.matches || !firstLine?.getClientRects().length) return;
+    const box = firstLine.getClientRects()[0];
+    const lineBottom = firstLine.matches(".translation-original")
+      ? box.top + Number.parseFloat(getComputedStyle(firstLine).lineHeight) : box.bottom;
+    const tabs = document.querySelector(".reader-mobile-tabs")?.getBoundingClientRect();
+    const top = tabs && tabs.top <= 0 && tabs.bottom > 0 ? tabs.bottom + 16 : 16;
+    if (box.top >= top && lineBottom <= dock.getBoundingClientRect().top - 12) return;
+    window.scrollBy({ top: card.getBoundingClientRect().top - top, behavior: "instant" });
+  }
+
+  function reserveDockSpace() {
+    document.documentElement.style.setProperty("--reading-dock-height", dock.offsetHeight + "px");
+  }
+
+  function showSettings(open) {
+    if (!open && floating.matches && document.activeElement?.closest(
+      "#reading-dock-seek, #reading-dock-speed, #reading-dock-repeat"
+    )) settings.focus({ preventScroll: true });
+    dock.toggleAttribute("data-dock-settings-open", open);
+    settings.setAttribute("aria-expanded", String(open));
+    settings.textContent = open ? "收起設定" : "播放設定";
+    reserveDockSpace();
+  }
 
   function formatTime(seconds) {
     const value = Math.max(0, Math.floor(seconds));
@@ -192,6 +231,8 @@ document.addEventListener("DOMContentLoaded", () => {
     applySeek();
     checkEnd();
     syncDock();
+    if (selected.sentence) revealAboveDock(selected.button);
+    else revealReadingStart(selected.clip.id);
   }
 
   function playFull() {
@@ -208,6 +249,8 @@ document.addEventListener("DOMContentLoaded", () => {
       syncDock();
     });
     syncDock();
+    const paragraph = timing.paragraphs.find(clip => fullAudio.currentTime < clip.end);
+    if (paragraph && fullAudio.currentTime < paragraph.start + 1) revealReadingStart(paragraph.id);
   }
 
   play.addEventListener("click", () => {
@@ -225,6 +268,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
   full.addEventListener("click", playFull);
+  settings.addEventListener("click", () => showSettings(!dock.hasAttribute("data-dock-settings-open")));
+  stage.addEventListener("focusin", event => revealAboveDock(event.target));
+  if ("ResizeObserver" in window) new ResizeObserver(reserveDockSpace).observe(dock);
   loop.addEventListener("click", () => {
     loopSentence = !loopSentence;
     syncDock();
@@ -389,4 +435,5 @@ document.addEventListener("DOMContentLoaded", () => {
   decorate();
   syncDock();
   document.documentElement.classList.add("reading-audio-dock-ready");
+  reserveDockSpace();
 });

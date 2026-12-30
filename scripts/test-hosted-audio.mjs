@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 import vm from 'node:vm';
 
-const base='http://127.0.0.1:8000/';
+const base=`http://127.0.0.1:${process.env.PORT || 8000}/`;
 const recordings=[];
 for(const kind of ['reading','listening']) {
   for(const name of await readdir(`assets/audio/${kind}`)) recordings.push(`assets/audio/${kind}/${name}`);
@@ -52,7 +52,8 @@ try {
   const page=await browser.newPage({serviceWorkers:'block'}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   for(let lesson=13;lesson<=20;lesson++) for(const module of ['reading','textbook']) {
-    await page.goto(`${base}chapter-${lesson}-${module}.html`);
+    const mode = module === 'textbook' ? '?mode=dialogue' : '';
+    await page.goto(`${base}chapter-${lesson}-${module}.html${mode}`);
     const audio=page.locator('audio[controls]').first();
     assert((await audio.getAttribute('src')).startsWith(`assets/audio/${module==='reading'?'reading':'listening'}/`));
     await audio.evaluate(async element=>{
@@ -61,10 +62,40 @@ try {
     });
     await page.waitForFunction(()=>{const a=document.querySelector('audio[controls]');return !a.paused&&!a.seeking&&a.currentTime>a.duration/2+.1;});
     await audio.evaluate(element=>element.pause());
-    assert.equal(await page.locator('.audio-internet-required').count(),1);
+    const notice = page.locator('.audio-internet-required');
+    await notice.waitFor({state:'attached'});
+    assert.equal(await notice.count(),1);
     if(module==='reading') {
       await showReadingTranslation(page);
-      assert.equal(await page.locator('[data-reading-dock]').evaluate(dock=>getComputedStyle(dock).position),'fixed');
+      const dock = page.locator('[data-reading-dock]');
+      assert(await dock.isVisible(), 'The reading player is visible');
+      const geometry = () => dock.evaluate(element => {
+        const player = element.getBoundingClientRect();
+        const reading = document.querySelector('#reading-stage').getBoundingClientRect();
+        const companion = document.querySelector('.reader-companion').getBoundingClientRect();
+        return {
+          top: player.top,
+          bottom: player.bottom,
+          height: player.height,
+          clearance: innerHeight - player.bottom,
+          textBottom: Math.max(reading.bottom, companion.bottom)
+        };
+      });
+      const before = await geometry();
+      assert(before.height > 0 && before.clearance >= 0 && before.clearance < 100);
+      assert(before.textBottom <= before.top + 1, 'The player sits below both reading panes');
+      const reading = page.locator('#reading-stage');
+      const position = await reading.evaluate(element => {
+        const previous = element.scrollTop;
+        element.scrollTop = element.scrollHeight;
+        return { previous, scrolled: element.scrollTop };
+      });
+      assert(position.scrolled > 0, 'The passage can scroll inside its reading pane');
+      const after = await geometry();
+      assert(Math.abs(after.top - before.top) <= 1 && Math.abs(after.bottom - before.bottom) <= 1,
+        'The dock stays at the bottom of the viewport when the passage scrolls');
+      assert(after.textBottom <= after.top + 1, 'Scrolling keeps text clear of the player');
+      await reading.evaluate((element, previous) => { element.scrollTop = previous; }, position.previous);
       for(const selector of ['[data-reading-play]','[data-reading-sentence]']) {
         await page.locator(selector).first().click();
         await page.waitForFunction(()=>{const a=document.querySelector('[data-reading-paragraph-audio]');return a&&!a.paused&&!a.seeking&&a.readyState>=2&&a.currentTime>0;});

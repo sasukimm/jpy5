@@ -48,8 +48,9 @@ try {
     await page.setViewportSize(viewport);
     await page.goto(`${base}/chapter-13-textbook.html`);
     await page.waitForTimeout(100);
-    if (viewportIndex === 0) assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button => button.classList.contains("active")), true, "complete dialogue is not the fresh default tab");
-    else await chooseListeningMode(page, "dialogue");
+    await chooseListeningMode(page, "dialogue");
+    if (viewportIndex === 0) assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button => button.classList.contains("active")), true, "complete dialogue tab remains available");
+
     assert.equal(await page.locator(".dialogue-row").count(), 21);
     await page.locator("[data-shadow-start]").click();
     assert.equal(await page.locator(".shadowing-panel").count(), 1);

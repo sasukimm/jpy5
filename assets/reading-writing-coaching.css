@@ -1,0 +1,38 @@
+.hy-writing-coach {
+  margin-block: .75rem;
+  padding-inline: clamp(.75rem, 3vw, 1rem);
+  border: 1px solid var(--hy-line);
+  border-radius: 7px;
+  color: var(--hy-ink);
+  background: var(--hy-surface);
+}
+.hy-writing-coach summary {
+  min-height: 44px;
+  padding-block: .65rem;
+  color: var(--hy-teal);
+  font-weight: 650;
+  cursor: pointer;
+}
+.hy-writing-coach-checks {
+  margin: 0 0 .75rem;
+  padding-inline-start: 1.4em;
+  font-size: .93rem;
+  line-height: 1.65;
+}
+.hy-writing-coach-checks li + li { margin-block-start: .35rem; }
+.hy-writing-coach-model { border-block-start: 1px solid var(--hy-line); }
+.hy-writing-coach-article {
+  padding-block: .35rem .8rem;
+  font-size: 1rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.hy-writing-coach-article :is(h3,h4) { margin-block: .8em .3em; }
+.hy-writing-coach-article p { margin-block: 0 .85em; }
+.hy-writing-coach-article .hy-writing-coach-label { color: var(--hy-muted); font-size: .85rem; }
+.hy-writing-coach-caption {
+  padding-inline-start: .75rem;
+  border-inline-start: 2px solid var(--hy-teal);
+  font-size: .9rem;
+}
+

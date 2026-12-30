@@ -7,6 +7,7 @@ import { readFile, readdir, mkdir } from "node:fs/promises";
 import { extname, resolve, sep, join } from "node:path";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
+import { buildSiteNav } from "./study-navigation-template.mjs";
 
 const root = process.cwd();
 const baselineRef = process.env.JPY5_ARTICLE_BASELINE_REF || "35b33d9";
@@ -31,7 +32,7 @@ for (const file of oldFiles) {
 const historical = new Map(oldFiles.filter(file => /^article-(?:foundation-|lesson-).*\.html$/.test(file))
   .map(file => [file, oldBodies.get(file).toString("utf8")]));
 let previousRelease = false;
-const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".webmanifest": "application/manifest+json" };
 const server = createServer(async (request, response) => {
   try {
     const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
@@ -56,6 +57,15 @@ async function context(options = {}) {
 const participating = [], totals = { questions: 0, controls: 0, blanks: 0, multi: 0, appendedRationales: 0 };
 const screenshots = process.env.JPY5_ARTICLE_SCREENSHOTS || join(tmpdir(), "jpy5-article-answers");
 await mkdir(screenshots, { recursive: true });
+const editorialMarkup = (node, question = false) => {
+  const clone = node.cloneNode(true);
+  clone.querySelectorAll("ruby[data-article-ruby]").forEach(ruby => ruby.replaceWith(document.createTextNode(ruby.textContent)));
+  if (question) {
+    clone.querySelectorAll(".article-answer-button").forEach(button => button.remove());
+    clone.querySelectorAll("[data-answer-blank]").forEach(blank => blank.replaceWith(document.createTextNode(blank.textContent)));
+  }
+  return question ? clone.innerHTML.trim() : clone.innerHTML;
+};
 try {
   const ctx = await context(), page = await ctx.newPage();
   for (const file of articles) {
@@ -70,18 +80,38 @@ try {
       const originalItems = oldGroups.map(group => group.flatMap(list => [...list[0].matchAll(/<li>([\s\S]*?)<\/li>/g)].map(item => item[0])));
       source = source.replace(/<li data-article-question="(\d+)" data-answer-id="article-answer-\d+">[\s\S]*?<\/li>/g, (_, number) => originalItems[0][Number(number) - 1]);
       source = source.replace(/<li id="article-answer-(\d+)" data-article-answer>[\s\S]*?<\/li>/g, (_, number) => originalItems[1][Number(number) - 1]);
+      if (file === "article-lesson-15-ant-reading.html") {
+        const fixture = source.match(/<h2 id="festival-reading">([^<]+)<\/h2>\n        <div class="article-examples article-prediction">\n          <p lang="ja">([^<]+)<\/p>\n          <p>先估吓：[^<]+<\/p>\n          <details>\n            <summary>揭開最後一句<\/summary>\n            <p lang="ja">([^<]+)<\/p>\n          <\/details>\n          <details>\n            <summary>查看中文翻譯<\/summary>\n            <p>([^<]+)<\/p>\n          <\/details>\n          <details>\n            <summary>核對推論<\/summary>\n            <p>([^<]+)<\/p>\n          <\/details>\n        <\/div>/);
+        assert(fixture, "The festival example has three separately concealed disclosures");
+        const [markup, title, setup, ending, translation, explanation] = fixture;
+        source = source.replace(markup, [
+          '        <h2>' + title + '</h2>',
+          '        <div class="article-examples">',
+          '          <div><span lang="ja">' + setup + ending + '</span><br>' + translation + '</div>',
+          '        </div>',
+          '        <p>而家遮住最後一句，只睇前兩句。' + explanation + '</p>'
+        ].join("\n").trimStart());
+      }
       // Apply the known shared chrome changes to the baseline. Article text,
       // examples, and related links outside the exercises still match exactly.
       const expectedSource = original.replace(/\r\n/g, "\n")
+        .replace('<head>', '<head><script src="assets/site-theme.js"></script>')
+        .replace(/(<a class="brand" href="index\.html") aria-label="日本語 Year 5 首頁"/, '$1 title="返回首頁"')
         .replace('href="assets/styles.css?v=31"', 'href="assets/styles.css?v=32"')
+        .replace('<link rel="icon" href="assets/app-icon.png">', '<link rel="icon" href="assets/hiyori-favicon.svg" type="image/svg+xml">')
         .replace('src="assets/pwa.js?v=4"', 'src="assets/pwa.js?v=5"')
         .replace('<meta name="theme-color" content="#829D34">', '<meta name="theme-color" content="#F8F7F3">')
-        .replace('  </head>', '    <link rel="stylesheet" href="assets/study-design.css?v=1">\n</head>')
+        .replace('  </head>', '    <link rel="stylesheet" href="assets/study-design.css?v=1">\n  <link rel="stylesheet" href="assets/hiyori.css">\n  <link rel="stylesheet" href="assets/hiyori-interior.css">\n</head>')
+        .replace(/<nav class="site-nav" aria-label="網站導覽">[\s\S]*?<\/nav>/, buildSiteNav(file, "      "))
         .replace('<body>', '<body class="book-editorial book-post">')
         .replace('\n          <p class="reader-label">站內學習筆記</p>', '');
       assert.equal(source, expectedSource, `${file}: unrelated content preserved`);
     }
     await page.goto(base + file);
+    assert.deepEqual(await page.locator('head link[rel="stylesheet"][href^="assets/hiyori"]').evaluateAll(links => links.map(link => link.getAttribute("href"))),
+      file === "index.html"
+        ? ["assets/hiyori.css", "assets/hiyori-home.css", "assets/hiyori-practice.css", "assets/hiyori-voice.css"]
+        : ["assets/hiyori.css", "assets/hiyori-interior.css"], file + ": exact shared Hiyori stylesheet order");
     const expected = historical.has(file) ? await page.evaluate(({ html, file }) => {
       const doc = new DOMParser().parseFromString(html, "text/html");
       const reader = doc.querySelector(".reader-article");
@@ -109,7 +139,8 @@ try {
       assert.deepEqual(await page.locator(".reader-article ol").evaluateAll(nodes => nodes.map(list => ({ start: list.getAttribute("start"), count: list.children.length }))), expected.lists);
     }
     const detailState = await page.locator(".reader-article details").evaluateAll(nodes => nodes.map(node => node.open));
-    if (expected) assert.deepEqual(detailState, expected.details);
+    if (expected) assert.deepEqual(detailState, file === "article-lesson-15-ant-reading.html"
+      ? [false, false, false, ...expected.details] : expected.details);
     for (let index = 0; index < count; index++) {
       const question = questions.nth(index), number = String(index + 1);
       assert.equal(await question.getAttribute("data-article-question"), number);
@@ -120,15 +151,10 @@ try {
       if (expected) assert.equal(blankCount, (expected.groups[0][index].text.match(/＿+|　{2,}/g) || []).length, `${file} Q${number}: every literal blank is wrapped`);
       const buttons = question.locator("button[aria-haspopup=dialog]");
       assert.equal(await buttons.count(), Math.max(1, blankCount));
-      const preserved = await question.evaluate(node => {
-        const clone = node.cloneNode(true);
-        clone.querySelectorAll(".article-answer-button").forEach(button => button.remove());
-        clone.querySelectorAll("[data-answer-blank]").forEach(blank => blank.replaceWith(document.createTextNode(blank.textContent)));
-        return clone.innerHTML.trim();
-      });
+      const preserved = await question.evaluate(editorialMarkup, true);
       if (expected) {
         assert.equal(preserved, expected.groups[0][index].html, `${file} Q${number}: preserve original markup and Japanese`);
-        const html = await answer.innerHTML();
+        const html = await answer.evaluate(editorialMarkup);
         // Q3 asks what might have happened at the end, given an observed increase in discussion.
         const old = file === "article-lesson-14-reading-evidence-and-inference.html" && number === "3"
           ? '<strong>參考答案</strong> <span lang="ja">ネットでこの作品（さくひん）についての議論（ぎろん）が増（ふ）えている。最後（さいご）に謎（なぞ）が残（のこ）されたのではないだろうか。</span> 網上關於這部作品的討論增加了。會不會是片尾留下了謎團呢？'
@@ -252,6 +278,10 @@ try {
   }
   for (const file of ["chapter-13-notes.html", "chapter-14-reading.html", "articles.html", "index.html"]) {
     await page.goto(base + file);
+    assert.deepEqual(await page.locator('head link[rel="stylesheet"][href^="assets/hiyori"]').evaluateAll(links => links.map(link => link.getAttribute("href"))),
+      file === "index.html"
+        ? ["assets/hiyori.css", "assets/hiyori-home.css", "assets/hiyori-practice.css", "assets/hiyori-voice.css"]
+        : ["assets/hiyori.css", "assets/hiyori-interior.css"], file + ": exact shared Hiyori stylesheet order");
     assert.equal(await page.locator('script[src*="article-answers"], link[href*="article-answers"], .article-answer-dialog').count(), 0);
   }
   console.log(`PASS invalid mappings, ruby/links/ID cloning, mobile 320/390, light/dark, scrolling and non-article regression; screenshots ${screenshots}`);

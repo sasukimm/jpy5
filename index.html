@@ -1,11 +1,13 @@
 <!doctype html>
 <html lang="zh-Hant">
-  <head>
+  <head><script src="assets/site-theme.js"></script>
+    <script src="assets/hiyori-start.js"></script>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#F8F7F3">
-    <title>日本語 Year 5</title>
-    <link rel="icon" href="assets/app-icon.png">
+    <meta name="theme-color" content="#faf8f2">
+    <title>日本語 Year 5・日語學習</title>
+    <meta name="description" content="從今天的一輪短練開始。第 13–20 課的文法、聽力、閱讀和生字教材，隨時練習和複習。">
+    <link rel="icon" href="assets/hiyori-favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="assets/app-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="assets/styles.css?v=32">
@@ -21,10 +23,21 @@
     <script src="assets/analytics.js" defer></script>
     <link rel="stylesheet" href="assets/study-design.css?v=1">
     <link rel="stylesheet" href="assets/midterm.css?v=3">
+    <link rel="stylesheet" href="assets/hiyori.css">
+    <link rel="stylesheet" href="assets/hiyori-home.css">
+    <link rel="stylesheet" href="assets/hiyori-practice.css">
+    <link rel="stylesheet" href="assets/hiyori-voice.css">
+    <script src="assets/audio-playback-speed.js?v=1" defer></script>
+    <script src="assets/audio-segment-player.js?v=20261212book" defer></script>
+    <script src="assets/hiyori-deck.js" defer></script>
+    <script src="assets/hiyori-voice.js" defer></script>
+    <script src="assets/hiyori-practice.js" defer></script>
+    <script type="application/json" id="hy-card-catalog">{"13":[["tate",3],["tatoe",3],["tarishinai",2],["hodo",3],["ndatte",3],["nagara",6],["tsumari",2],["yone",3]],"14":[["sai",5],["toitta",3],["niwatatte",4],["uchini",10],["nitotte",4],["towa",2],["nioite",3],["wakeda",4],["nodewanaidarouka",2],["kke",5],["ge",4]],"15":[["toiu",3],["tabini",3],["nikansuru",4],["wakedehanai",5],["nodewanaika",4],["nodearu",2],["hodonomono",4],["dakejanaku",4],["toieba",3]],"16":[["nioujite",4],["niyotte",3],["tomirareru",3],["toshiteiru",3],["nimokakawarazu",5],["totomoni",4],["tatokoro",4],["anmari",5],["tokorodatta",3],["nikagitte",6]],"17":[["karanaru",3],["toshitewa",3],["niyori",4],["kotokara",3],["zaruwoenai",4],["tehajimete",3],["ttara",4],["nishitewa",4],["karaniwa",4],["daroudesho",4]],"18":[["nichigainai",4],["nikurabete",4],["monoda",9],["ta_discovery",3],["datte",4],["tatokorode",5],["ndatte",5],["koso",5]],"19":[["wotaishoni",3],["bakaridenakumo",5],["nihokanaranai",5],["wotooshite",6],["nikakete",3],["hatomokaku",5],["tameniwa",5],["kesshitenai",4]],"20":[["nomotode",3],["sou",3],["zo",4],["todoujini",4],["shikanakatta",5],["sue",4],["teirai",5],["kurai",5],["wokomete",4],["badake",4],["tatotanni",4],["karatoitte",3]]}</script>
+    <script src="assets/hiyori-home.js" defer></script>
 </head>
   <body class="book-editorial book-home">
     <header class="site-header">
-      <a class="brand" href="index.html" aria-label="日本語 Year 5 首頁">
+      <a class="brand" href="index.html" title="返回首頁">
         <span class="brand-mark" aria-hidden="true">五</span>
         <span>日本語 <b>Year 5</b></span>
       </a>
@@ -49,16 +62,110 @@
       </details>
     </header>
     <main class="home-page">
-      <h1 class="book-sr-only">日語學習中心</h1>
-      <a class="mt-home-entry" href="midterm.html">
-        <span class="mt-home-entry-icon" aria-hidden="true">期</span>
-        <span><strong>期中考溫習</strong><small>第 13–16 課・分節溫習、快速做卷、生字卡</small></span>
-        <span class="mt-home-entry-arrow" aria-hidden="true">開始溫習 →</span>
-      </a>
+      <p class="hy-loading" data-hy-loading role="status" hidden>正在準備練習…</p>
+      <section class="hy-hero" aria-labelledby="hy-hero-heading">
+        <div class="hy-hero-art" aria-hidden="true"></div>
+        <div class="hy-hero-content">
+          <div class="hy-hero-kicker">
+            <span class="hy-hero-kicker-heading"><i aria-hidden="true"></i>今日練習</span>
+            <select class="hy-hero-select" data-hy-lesson aria-label="切換今日練習課次" aria-describedby="hy-linked-course" autocomplete="off" disabled>
+              <option value="13">第 13 課</option>
+              <option value="14">第 14 課</option>
+              <option value="15" selected>第 15 課</option>
+              <option value="16">第 16 課</option>
+              <option value="17">第 17 課</option>
+              <option value="18">第 18 課</option>
+              <option value="19">第 19 課</option>
+              <option value="20">第 20 課</option>
+            </select>
+            <span data-hy-topic>文法⑧</span>
+            <span class="hy-lesson-preference" data-hy-lesson-preference hidden>
+              <small data-hy-lesson-visit hidden>只限今次</small>
+              <button type="button" data-hy-pin-lesson hidden></button>
+              <button type="button" data-hy-follow-class hidden>跟班</button>
+            </span>
+          </div>
+          <h1 id="hy-hero-heading"><span data-hy-headline-first>介紹兩個亮點，</span><span data-hy-headline-second>聽懂對方回應。</span></h1>
+          <p class="hy-hero-pattern">
+            <a data-hy-pattern href="chapter-15-notes.html#ch15-grammar-dakejanaku" aria-label="～だけじゃなく……も，查看第 15 課文法⑧筆記">
+              <span lang="ja">～だけじゃなく……も</span><span aria-hidden="true">↗</span>
+            </a>
+          </p>
+          <p class="hy-hero-plan" data-hy-plan hidden></p>
+          <div class="hy-hero-actions">
+            <a class="hy-quick" href="chapter-15-notes.html#teacher-december-dakejanaku" data-hy-primary data-hy-start="quick" data-hy-start-lesson="15">
+              <span class="hy-quick-copy"><span data-hy-primary-label>第 15 課短練</span><small data-hy-primary-detail>3 題・約 3 分鐘</small></span>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-6-6 6 6-6 6"/></svg>
+            </a>
+            <a class="hy-quick-alt" href="chapter-15-textbook.html" data-hy-opt-single data-hy-start="single" hidden>選做 1 題 <span aria-hidden="true">→</span></a>
+            <a class="hy-quick-alt" href="chapter-15-notes.html#teacher-december-dakejanaku" data-hy-alt-quick hidden>改做短練 <span aria-hidden="true">→</span></a>
+            <section class="resume-card hy-hero-resume" data-home-resume aria-labelledby="last-visit-heading" hidden>
+              <a class="resume-link" href="chapter-15.html" data-last-visit-link>
+                <span>繼續</span>
+                <strong id="last-visit-heading" data-last-visit-heading></strong>
+                <small data-hy-resume-card hidden></small>
+                <span class="resume-arrow" aria-hidden="true">→</span>
+              </a>
+            </section>
+          </div>
+          <p class="hy-home-error" data-hy-error role="status" hidden></p>
+        </div>
+      </section>
+      <section class="hy-practice-board" aria-label="練習選項與進度">
+        <a class="hy-board-action" href="chapter-15-textbook.html" data-hy-start="deep" data-hy-start-lesson="15">
+          <span class="hy-board-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12v-1a9 9 0 0 1 18 0v1M3 12h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-5Zm18 0h-2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2 2 2 0 0 0 2-2v-5Z"/></svg></span>
+          <span><strong data-hy-deep-title>深入練習</strong><small data-hy-deep-detail>5 題・含跟讀</small><small data-hy-deep-compact><span>5 題・</span><span>含跟讀</span></small></span>
+          <span class="hy-board-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="hy-board-action" href="chapter-15-review.html" data-hy-start="review">
+          <span class="hy-board-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 11a8 8 0 1 1 .9 4.8M4 6v5h5m3-3v4l2.5 1.5"/></svg></span>
+          <span><strong data-hy-review-title>複習安排</strong><small data-hy-due-label>本課練習</small></span>
+          <span data-hy-review-arrow class="hy-board-arrow" aria-hidden="true">↗</span>
+        </a>
+        <div class="hy-board-progress" data-hy-progress hidden>
+          <span class="hy-board-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V7m5 11v-4m5 4v-7m5 7V5M3 20h18"/></svg></span>
+          <span class="hy-board-progress-text">
+            <span data-hy-progress-text role="status"><strong>今日題組 <span class="hy-progress-count"><span data-hy-completed>0</span> 題</span></strong><small data-hy-progress-note>三題小目標</small></span>
+            <small class="hy-board-date" data-hy-due-summary hidden></small>
+            <a class="hy-board-resume" data-hy-makeup href="chapter-15-textbook.html" hidden>補練今日略過的題目</a>
+            <a class="hy-board-resume" data-hy-module-credit href="#hy-module-progress" hidden>教材練習紀錄 ↓</a>
+            <a class="hy-board-resume" data-hy-resume href="chapter-15-review.html" hidden>繼續未完成的練習</a>
+          </span>
+          <span class="hy-board-track" data-hy-track role="progressbar" aria-label="今日三題練習目標" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
+            <i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i>
+          </span>
+        </div>
+        <p class="hy-listening-recovery" data-hy-listening-recovery role="status" hidden>
+          <strong>聽辨進步</strong><span data-hy-recovery-scenario></span><span data-hy-recovery-message></span>
+        </p>
+        <p class="hy-listening-recovery hy-next-skill" data-hy-next-skill role="status" hidden>
+          <strong>下次練習</strong><span data-hy-next-skill-detail></span>
+        </p>
+        <button class="hy-forecast-toggle" type="button" data-hy-forecast-toggle aria-controls="hy-review-forecast" aria-expanded="false" hidden>查看各課複習安排 <span aria-hidden="true">⌄</span></button>
+      </section>
+      <section class="hy-lesson-remainders" aria-labelledby="hy-lesson-remainders-heading" hidden>
+        <h2 id="hy-lesson-remainders-heading">其他課次</h2>
+        <ul data-hy-lesson-remainders></ul>
+      </section>
+      <section class="hy-review-forecast" id="hy-review-forecast" aria-labelledby="hy-forecast-heading" hidden>
+        <h2 id="hy-forecast-heading">複習安排</h2>
+        <p data-hy-forecast-empty>完成一輪題組後，這裏會按練習結果顯示複習日期。</p>
+        <ol data-hy-forecast-dates hidden></ol>
+        <p data-hy-forecast-offline hidden>連上網絡後即可補聽。</p>
+        <section class="hy-voluntary-review" data-hy-voluntary-review aria-labelledby="hy-voluntary-heading" hidden>
+          <h3 id="hy-voluntary-heading">自主複習 <span data-hy-voluntary-lesson></span></h3>
+          <p>錯詞與情境回想可隨時選做。</p>
+          <div class="hy-voluntary-links">
+            <a href="chapter-15-vocabulary.html?practice=wrong" data-hy-voluntary-wrong>重練錯詞</a>
+            <a href="chapter-15-vocabulary.html?practice=context" data-hy-voluntary-context>情境回想</a>
+          </div>
+        </section>
+      </section>
       <div class="study-entry">
         <section class="activity-picker" data-home-lesson-picker aria-labelledby="activity-heading">
           <div class="activity-picker-head">
-            <select class="lesson-select" aria-label="選擇課次" autocomplete="off" disabled>
+            <label class="hy-material-label" for="hy-material-course">查閱教材<small id="hy-linked-course">同步換課</small></label>
+            <select class="lesson-select" id="hy-material-course" aria-label="查閱教材課次" aria-describedby="hy-linked-course" autocomplete="off" disabled>
               <option value="13" data-title="ゲッキョク株式会社">第 13 課</option>
               <option value="14" data-title="海外で日本のテレビアニメが受けるわけ">第 14 課</option>
               <option value="15" data-title="働かない「働きアリ」" selected>第 15 課</option>
@@ -68,7 +175,7 @@
               <option value="19" data-title="ロボットコンテスト―ものづくりは人づくり―">第 19 課</option>
               <option value="20" data-title="尺八で日本文化を理解">第 20 課</option>
             </select>
-            <a class="activity-hub-link" href="chapter-15.html" aria-label="開啟第 15 課學習中心" data-selected-hub>本課總覽 <span aria-hidden="true">→</span></a>
+            <a class="activity-hub-link" href="chapter-15.html" aria-label="本課總覽，第 15 課" data-selected-hub>本課總覽 <span aria-hidden="true">→</span></a>
           </div>
           <h2 id="activity-heading" lang="ja" data-home-lesson-title>働かない「働きアリ」</h2>
           <nav class="home-module-nav" aria-label="第 15 課學習活動">
@@ -76,20 +183,71 @@
             <a href="chapter-15-notes.html" data-module="notes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5"/></svg>文法<span class="home-module-arrow" aria-hidden="true">→</span></a>
             <a href="chapter-15-reading.html" data-module="reading"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h6a3 3 0 0 1 3 3v12a4 4 0 0 0-3-2H3z M21 5h-6a3 3 0 0 0-3 3v12a4 4 0 0 1 3-2h6z"/></svg>閱讀<span class="home-module-arrow" aria-hidden="true">→</span></a>
             <a href="chapter-15-textbook.html" data-module="textbook"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-3a8 8 0 0 1 16 0v3 M4 12h3v7H5a1 1 0 0 1-1-1z M20 12h-3v7h2a1 1 0 0 0 1-1z"/></svg>聽力<span class="home-module-arrow" aria-hidden="true">→</span></a>
-            <a href="chapter-15-review.html" data-module="review"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15-1 5 5-1L20 8l-4-4z M13 7l4 4 M13 20h7"/></svg>練習<span class="home-module-arrow" aria-hidden="true">→</span></a>
+            <a href="chapter-15-review.html" data-module="review" aria-label="課本練習與老師工作紙"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15-1 5 5-1L20 8l-4-4z M13 7l4 4 M13 20h7"/></svg>課本練習<span class="home-module-arrow" aria-hidden="true">→</span></a>
           </nav>
+          <div class="hy-module-quiz">
+            <span>課本練習含教材題與老師工作紙</span>
+            <div class="hy-module-links">
+              <a href="chapter-15-quiz.html" data-hy-module-quiz>文法測驗 <span aria-hidden="true">→</span></a>
+              <a href="article-lesson-15-accepting-offers.html" data-hy-module-extension aria-label="本課延伸，第 15 課">本課延伸 <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
+          <div class="hy-module-progress" id="hy-module-progress" tabindex="-1" hidden>
+            <div class="hy-module-progress-row" data-hy-vocab hidden>
+              <span data-hy-vocab-stats role="status"></span>
+              <a data-hy-vocab-review href="chapter-15-vocabulary.html?practice=wrong" hidden></a>
+              <a data-hy-vocab-context href="chapter-15-vocabulary.html?practice=context">情境回想 →</a>
+            </div>
+            <div class="hy-module-progress-row" data-hy-card-progress hidden>
+              <span data-hy-card-stats role="status"></span>
+              <a data-hy-card-link href="chapter-15-flashcards.html">繼續記憶卡 →</a>
+            </div>
+            <div class="hy-module-progress-row" data-hy-grammar-progress hidden>
+              <span data-hy-grammar-stats role="status"></span>
+              <a data-hy-grammar-history href="chapter-15-history.html">查看紀錄 →</a>
+            </div>
+          </div>
         </section>
-        <section class="resume-card" data-home-resume aria-labelledby="last-visit-heading" hidden>
-          <a class="resume-link" href="chapter-15.html" data-last-visit-link>
-            <span>繼續上次開啟的頁面</span>
-            <strong id="last-visit-heading" data-last-visit-heading></strong>
-            <span class="resume-arrow" aria-hidden="true">→</span>
-          </a>
-        </section>
+        <details class="hy-memory" data-hy-memory hidden>
+          <summary class="hy-memory-title">
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7 18h10M9 21l2-3m2 0 2 3M6 8a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3zm0 4h12M9 15h.1m5.9 0h.1M10 3h4"/></svg>
+            <strong>複習足跡</strong><span data-hy-memory-caption></span>
+          </summary>
+          <div class="hy-memory-body">
+            <p data-hy-memory-intro hidden>「隔日答對」記錄隔一段時間後再憑記憶答對的題目。自評與文字練習各自記錄。</p>
+            <ul data-hy-memory-lessons></ul>
+            <details class="hy-memory-example" data-hy-memory-example hidden>
+              <summary>回看隔日答對的例子</summary>
+              <div class="hy-memory-ticket">
+                <header class="hy-memory-ticket-head">
+                  <strong data-hy-memory-course></strong>
+                  <time data-hy-memory-date></time>
+                </header>
+                <p data-hy-memory-cue></p>
+                <details class="hy-memory-answer" data-hy-memory-answer>
+                  <summary>查看答案與解說</summary>
+                  <p data-hy-memory-sample></p>
+                  <p data-hy-memory-reason></p>
+                </details>
+                <a data-hy-memory-source href="chapter-15-notes.html">回看教材 <span aria-hidden="true">↗</span></a>
+                <div class="hy-memory-pages" data-hy-memory-pages role="group" aria-label="瀏覽隔日答對的例子" hidden>
+                  <button type="button" data-hy-memory-back>上一例</button>
+                  <span data-hy-memory-position role="status" aria-atomic="true"></span>
+                  <button type="button" data-hy-memory-next>下一例</button>
+                </div>
+              </div>
+            </details>
+            <div class="hy-memory-audio" data-hy-memory-audio hidden>
+              <h2>待補聽</h2>
+              <div data-hy-memory-buttons></div>
+              <p data-hy-memory-offline hidden>連線後可補聽，已完成的文字練習會保留。</p>
+            </div>
+          </div>
+        </details>
       </div>
       <section class="class-update" aria-labelledby="class-update-heading">
         <header class="class-update-header">
-          <h2 id="class-update-heading"><span aria-hidden="true">📢</span> 課堂更新</h2>
+          <h2 id="class-update-heading">跟班進度</h2>
           <time datetime="2026-12-27">27 Dec 2026</time>
         </header>
         <dl class="class-update-details">
@@ -100,7 +258,7 @@
           <div>
             <dt>宿題</dt>
             <!-- When no homework is assigned, use 本週沒有功課 here. -->
-            <dd>第 3 頁（老師冇講）</dd>
+            <dd><span data-hy-homework-original>第 3 頁（老師冇講）</span><small class="hy-homework-status">待老師確認</small></dd>
           </div>
         </dl>
       </section>
@@ -108,30 +266,34 @@
       <section class="home-section" aria-labelledby="latest-heading">
         <div class="home-section-heading">
           <h2 id="latest-heading">近期文章精選</h2>
-          <a class="editorial-link" href="articles.html">所有文章 <span aria-hidden="true">→</span></a>
+          <div class="hy-featured-actions">
+            <button type="button" class="hy-posts-swap" data-posts-swap aria-controls="hy-featured-posts" hidden>換一批</button>
+            <a class="editorial-link" href="articles.html">所有文章 <span aria-hidden="true">→</span></a>
+          </div>
         </div>
-        <ul class="post-list" data-posts="latest">
+        <p class="sr-only" role="status" data-posts-swap-status></p>
+        <ul class="post-list" id="hy-featured-posts" data-posts="latest">
           <li class="post-card">
-            <a href="article-lesson-15-accepting-offers.html">
-              <p class="post-meta"><span>溫故知新</span><time datetime="2026-12-05">2026.12.05</time><span>約 5 分鐘</span></p>
-              <h3>人哋主動借遮，點樣有禮貌咁接受？</h3>
-              <p>由借遮同順路載你兩個情境，練「お言葉に甘えて」同「～ていただく」，聽清楚邊個出力、邊個受惠。</p>
+            <a href="article-lesson-16-ferry-ticket.html">
+              <p class="post-meta"><span>延伸練習</span><time datetime="2026-12-30">2026.12.30</time><span>約 4 分鐘</span></p>
+              <h3>風一吹，張船飛差啲跌落海</h3>
+              <p>喺渡輪碼頭練「危うく～ところだった」，分清差啲發生同已經發生，再用一句講出有幾好彩。</p>
               <span class="post-arrow" aria-hidden="true">↗</span>
             </a>
           </li>
           <li class="post-card">
-            <a href="article-lesson-15-ant-reading.html">
-              <p class="post-meta"><span>溫故知新</span><time datetime="2026-12-05">2026.12.05</time><span>約 6 分鐘</span></p>
-              <h3>讀工蟻實驗，追住三個接續詞走</h3>
-              <p>跟住「そこで・すると・つまり」讀工蟻課文，再用一個排隊小實驗練習分辨做法、結果同推論。</p>
+            <a href="article-lesson-17-visiting-a-teacher.html">
+              <p class="post-meta"><span>延伸練習</span><time datetime="2026-12-30">2026.12.30</time><span>約 4 分鐘</span></p>
+              <h3>探返舊老師，手信未拎出嚟先講乜？</h3>
+              <p>由返學校探舊老師開始，練「ご無沙汰しております」，再將一句寒暄接到送手信。</p>
               <span class="post-arrow" aria-hidden="true">↗</span>
             </a>
           </li>
           <li class="post-card">
-            <a href="article-lesson-15-business-introductions.html">
-              <p class="post-meta"><span>溫故知新</span><time datetime="2026-12-05">2026.12.05</time><span>約 5 分鐘</span></p>
-              <h3>向客人介紹自己同事，幾時叫「田中さん」？</h3>
-              <p>用接待客人嘅三句對話，重溫內外關係、稱呼同「伺っております」，分清介紹邊個同向邊個表示敬意。</p>
+            <a href="article-lesson-18-making-up-backstage.html">
+              <p class="post-meta"><span>延伸練習</span><time datetime="2026-12-30">2026.12.30</time><span>約 4 分鐘</span></p>
+              <h3>拆完舞台，點向拍檔講返聲對唔住？</h3>
+              <p>由後台嗌交到講和，練「言い過ぎた」同「私こそ、ごめん」，分清回應道歉同自己道歉。</p>
               <span class="post-arrow" aria-hidden="true">↗</span>
             </a>
           </li>
@@ -162,6 +324,14 @@
         </div>
       </section>
 
+      <section class="home-section hy-exam-section" aria-label="期中考溫習">
+        <a class="mt-home-entry" href="midterm.html">
+          <span class="mt-home-entry-icon" aria-hidden="true">期</span>
+          <span><strong>期中考溫習</strong><small>第 13–16 課・分節溫習、快速做卷、生字卡</small></span>
+          <span class="mt-home-entry-arrow" aria-hidden="true">開始溫習 →</span>
+        </a>
+      </section>
+
       <section class="progress-sync-section" id="account" aria-labelledby="progress-sync-heading">
         <div class="progress-sync-card">
           <div>
@@ -181,6 +351,7 @@
         </div>
       </section>
     </main>
+    <dialog id="hy-practice" class="hy-practice"></dialog>
     <footer>日本語 Year 5</footer>
   </body>
 </html>

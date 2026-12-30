@@ -26,6 +26,11 @@
     const fallback = workspace.querySelector(".listening-audio-fallback");
     const select = JPY5PlaybackSpeed.attach([audio], speed);
     const player = JPY5SegmentPlayer.attach(audio);
+    let speedHost;
+    const placeSpeed = (host = speedHost) => {
+      speedHost = host;
+      (speedHost || (dock.hidden ? workspace : speed)).append(select.closest("label"));
+    };
 
     const formatTime = seconds => {
       const whole = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
@@ -54,7 +59,7 @@
       const hadFocus = dock.contains(document.activeElement);
       dock.hidden = true;
       document.documentElement.classList.remove("listening-dock-ready");
-      workspace.append(select.closest("label"));
+      placeSpeed();
       fallback.hidden = !audio.error;
       if (hadFocus) audio.focus();
     };
@@ -63,7 +68,7 @@
       const hadFocus = workspace.contains(document.activeElement);
       dock.hidden = false;
       fallback.hidden = true;
-      speed.append(select.closest("label"));
+      placeSpeed();
       document.documentElement.classList.add("listening-dock-ready");
       if (hadFocus) play.focus();
     };
@@ -92,7 +97,7 @@
     document.documentElement.classList.add("listening-dock-ready");
     if (audio.error) showNative();
     update();
-    return player;
+    return { player, placeSpeed };
   }
 
   function decorateDialogue(stage, translations, translated, expanded) {
@@ -286,9 +291,29 @@
         more.open = false;
         summary.focus();
       });
+      function updateNavigation(mode, focused) {
+        for (const button of buttons) {
+          const active = !focused && button.dataset.mode === mode;
+          button.classList.toggle("active", active);
+          button.setAttribute("aria-pressed", String(active));
+        }
+        const extra = more.querySelector("[data-mode].active");
+        summary.classList.toggle("active", Boolean(extra));
+        summary.setAttribute("aria-label", extra ? "更多練習，目前為" + extra.textContent : "更多練習");
+      }
+      const { player, placeSpeed } = prepareDock(audio);
+      const guided = window.HiyoriListening;
+      const lesson = Number(location.pathname.match(/chapter-(\d+)-textbook\.html$/)?.[1]);
+      const listeningFirst = guided?.mount({ audio, stage, modes, player, placeSpeed, updateNavigation });
       return {
-        player: prepareDock(audio),
+        player: {
+          cancel: player.cancel,
+          full: player.full,
+          get playingSegment() { return player.playingSegment; },
+          play(target) { player.play(guided?.shortRangeFor?.(lesson, target?.id) ?? target); },
+        },
         initialMode(saved) {
+          listeningFirst?.start(saved);
           const requested = new URLSearchParams(location.search).get("mode");
           const mode = knownModes.has(requested) || oldSections.has(requested) || requested === "translation" ? requested : saved;
           translated = mode === "translation";
@@ -315,14 +340,7 @@
           }
           updateAids(mode, furigana);
           stage.dataset.listeningMode = mode;
-          for (const button of buttons) {
-            const active = button.dataset.mode === mode;
-            button.classList.toggle("active", active);
-            button.setAttribute("aria-pressed", String(active));
-          }
-          const extra = more.querySelector("[data-mode].active");
-          summary.classList.toggle("active", Boolean(extra));
-          summary.setAttribute("aria-label", extra ? `更多練習，目前為${extra.textContent}` : "更多練習");
+          updateNavigation(mode, listeningFirst?.active);
           if (mode === "dialogue") {
             decorateDialogue(stage, translations, translated, expanded);
             if (!previous && location.hash) requestAnimationFrame(revealNote);

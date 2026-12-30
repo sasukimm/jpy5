@@ -230,6 +230,38 @@ html[data-theme="dark"] .focus-reader {
   border-color: var(--reader-accent);
 }
 
+.reader-warmup {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px 12px;
+  margin: 0 0 13px;
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--hy-teal, var(--reader-accent));
+  background: var(--reader-soft);
+  color: var(--ink);
+  font: 500 .9rem/1.55 var(--book-sans, system-ui);
+}
+.reader-warmup p { flex: 1 1 15rem; margin: 0; }
+.reader-warmup strong { margin-inline-end: .5em; color: var(--hy-teal, var(--reader-nav)); }
+.reader-warmup button {
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 4px;
+  color: var(--hy-teal, var(--reader-nav));
+  background: transparent;
+  font: 700 .82rem/1.4 var(--book-sans, system-ui);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+.reader-warmup button:hover { color: var(--reader-nav); }
+.reader-reflection { display: block; }
+
 .reader-workspace .unified-reading-paper {
   padding: 0;
   border: 0;
@@ -273,6 +305,10 @@ html[data-theme="dark"] .focus-reader {
   font: 500 1rem/1 var(--reader-japanese);
   cursor: pointer;
 }
+.reader-paragraph-head > :is([data-peek-paragraph], [data-peek-notes]) {
+  min-width: 44px;
+  min-height: 44px;
+}
 .reader-paragraph-head > button:hover { color: var(--reader-nav); background: var(--reader-tint); }
 .reader-paragraph-head .reading-paragraph-play { margin: 0; background: var(--reader-soft); }
 .reader-paragraph-head .reading-paragraph-play:hover,
@@ -310,6 +346,39 @@ html[data-theme="dark"] .focus-reader {
   font-size: .96rem;
   line-height: 1.85;
   white-space: pre-line;
+}
+
+.reader-panel-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px 10px;
+  margin-top: 14px;
+  padding: 7px 0 0;
+  border-top: 1px solid var(--reader-line);
+}
+.reader-panel-nav h2 {
+  margin: 0;
+  color: var(--reader-nav);
+  font: 700 .9rem/1.4 var(--book-sans, system-ui);
+}
+.reader-panel-nav button {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--reader-line);
+  border-radius: 7px;
+  color: var(--reader-nav);
+  background: var(--reader-soft);
+  font: 700 .84rem/1.35 var(--book-sans, system-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.reader-panel-nav button:hover { background: var(--reader-tint); }
+.unified-reading-paper .reader-panel-nav + :is(.reader-translation, .reader-teacher-notes) {
+  margin-top: 0;
+  padding-top: 7px;
+  border-top: 0;
 }
 
 .reader-teacher-notes {
@@ -518,6 +587,11 @@ html:has(.reader-preview[open]) { overflow: hidden; }
 #reading-practice-stage .find-prompt .exercise-source-page { color: var(--book-muted); }
 #reading-practice-stage .find-passages button { padding: 11px; }
 #reading-practice-stage .ch14-textbook-section > header { padding: 13px; }
+#reading-practice-stage :is(.ch14-textbook-section, .textbook-activity-card) > header h2 {
+  font-size: clamp(1.3rem, 2.25vw, 1.75rem);
+  line-height: 1.45;
+  text-wrap: balance;
+}
 #reading-practice-stage .ch15-table-wrap { overflow-x: auto; }
 #reading-practice-stage :is(.exam-options,.textbook-answer-grid,.ch14-truth-list) { grid-template-columns: minmax(0, 1fr); }
 #reading-practice-stage .reading-result { color: var(--ink); background: var(--reader-soft); }
@@ -564,4 +638,18 @@ html:not(.reading-audio-dock-ready) .focus-reader .reading-audio-workspace audio
   .reader-paragraph-number { font-size: .87rem; }
   .reader-companion { padding: 13px 12px 24px; }
   .focus-reader .teacher-note-popup { bottom: var(--reading-dock-clearance, 84px); max-height: min(47dvh, 420px); }
+}
+
+@media (max-width: 370px) and (max-height: 640px) {
+  .reading-audio-dock-ready .focus-reader .reader-workspace #reading-stage { padding-top: 7px; }
+  .reading-audio-dock-ready .focus-reader .reader-article-heading {
+    margin-bottom: 7px;
+    padding-bottom: 5px;
+  }
+  .reading-audio-dock-ready .focus-reader .reader-article-heading h1 { margin-top: 5px; }
+  .reading-audio-dock-ready .focus-reader [data-reader-warmup] {
+    margin-bottom: 7px;
+    padding-block: 6px;
+  }
+  .reading-audio-dock-ready .focus-reader .unified-reading-paragraph { padding-top: 8px; }
 }

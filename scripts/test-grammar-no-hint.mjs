@@ -6,7 +6,7 @@ import {mkdir,readFile} from "node:fs/promises";
 import {extname,join,resolve,sep} from "node:path";
 import vm from "node:vm";
 
-const {chromium}=createRequire(import.meta.url)("playwright");
+const {chromium,webkit}=createRequire(import.meta.url)("playwright");
 const root=process.cwd();
 const expectedCounts={18:4,19:6,20:8};
 const expectedCoverage={
@@ -15,12 +15,19 @@ const expectedCoverage={
   20:["nomotode","todoujini","sue","teirai","wokomete","badake","tatotanni","karatoitte"]
 };
 const lessonData={};
+const displayBanks={};
+const overlay=await readFile(resolve(root,"assets/quiz-challenge.js"),"utf8");
 
 for(const lesson of [18,19,20]){
   const context={window:{}};
   vm.runInNewContext(await readFile(resolve(root,`assets/ch${lesson}-data.js`),"utf8"),context);
   vm.runInNewContext(await readFile(resolve(root,`assets/ch${lesson}-quiz-data.js`),"utf8"),context);
   const data=context.window.JPY5_DATA,bank=data.noHintQuestions;
+  vm.runInNewContext(overlay,context);
+  const {present,version}=context.window.JPY5QuizChallenge;
+  const snapshot=JSON.stringify(bank);
+  displayBanks[lesson]=bank.map(question=>present(question,version));
+  assert.equal(JSON.stringify(bank),snapshot);
   lessonData[lesson]=data;
   assert.equal(bank.length,expectedCounts[lesson],`Lesson ${lesson} no-hint count`);
   assert.deepEqual(Array.from(bank,question=>question.pattern),expectedCoverage[lesson],`Lesson ${lesson} contextual coverage`);
@@ -37,6 +44,14 @@ for(const lesson of [18,19,20]){
     assert.equal(question.choiceFeedback.length,4);
     assert(question.choiceFeedback.every(note=>note.length>=18),`${lesson}/${question.id} needs useful choice-specific nuance`);
     assert(question.explanation.length>=18,`${lesson}/${question.id} needs a clear explanation`);
+    const revised=present(question,version);
+    assert.equal(present(question,undefined),question);
+    assert.equal(revised.id,question.id);
+    assert.equal(revised.answer,question.answer);
+    assert.equal(revised.options[revised.answer],question.options[question.answer]);
+    assert.equal(new Set(revised.options).size,4);
+    assert.ok(revised.choiceFeedback.every(note=>note.length>=15));
+    assert.ok(revised.reviewGoal);
     const bareTitle=pattern.title.replace(/[～…・／（）()\s]/g,"");
     assert(!bareTitle||!question.prompt.replace(/[～…・／（）()\s]/g,"").includes(bareTitle),`${lesson}/${question.id} leaks the target pattern in its prompt`);
   }
@@ -45,12 +60,13 @@ for(const lesson of [18,19,20]){
   assert.match(html,/App 延伸練習/);
   assert.match(html,/assets\/grammar-quiz\.js\?v=book1\b/);
 }
+assert.ok(displayBanks[20][0].options.every(option=>option.includes("研究を完成させた")));
 
 const shared=await readFile(resolve(root,"assets/grammar-quiz.js"),"utf8");
 assert.match(shared,/無提示情境辨析/);
 assert.match(shared,/choiceFeedback/);
 assert.match(shared,/你所選項目的語氣/);
-assert.match(shared,/settings\.mode!=="exam"/);
+assert.match(shared,/run\.mode!=="exam"/);
 
 const types={".html":"text/html",".js":"text/javascript",".css":"text/css",".json":"application/json",".png":"image/png",".webmanifest":"application/manifest+json"};
 const server=createServer(async(request,response)=>{
@@ -65,6 +81,7 @@ await new Promise(done=>server.listen(0,"127.0.0.1",done));
 const base=`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true,...(process.env.JPY5_BROWSER_CHANNEL?{channel:process.env.JPY5_BROWSER_CHANNEL}:{})});
 const browserContext=await browser.newContext({serviceWorkers:"block"});
+await browserContext.route("**/*",route=>route.request().url().startsWith(base+"/")?route.continue():route.abort());
 const screenshotDirectory=process.env.JPY5_SCREENSHOT_DIR;
 if(screenshotDirectory)await mkdir(screenshotDirectory,{recursive:true});
 
@@ -81,7 +98,13 @@ try{
     assert.equal(await page.locator("[data-mode]").count(),3);
     assert.equal(await page.locator('[data-mode="practice"]').evaluate(button=>button.classList.contains("active")),true);
     assert.equal(await page.locator("#guided-question-setup").isVisible(),true);
-    await page.locator("#start-quiz").click();
+    // These guided ruby/language assertions describe the saved pre-overlay bank.
+    await page.evaluate(()=>{
+      const legacy=window.JPY5QuizProgress.create(window.JPY5_DATA.questions,"practice");
+      window.JPY5QuizProgress.save(legacy,{replace:true});
+    });
+    await page.reload();
+    await page.locator("#continue-quiz").click();
     const firstGuidedPattern=lessonData[lesson].patterns.find(pattern=>pattern.id===lessonData[lesson].questions[0].pattern);
     assert.match(await plainText(page.locator("#quiz-progress-text")),new RegExp(firstGuidedPattern.title.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")));
     assert.match(await page.locator("#question-kind").innerText(),/應用程式文法練習/);
@@ -107,12 +130,28 @@ try{
     await page.locator("#quit-quiz").click();
 
     await page.locator('[data-mode="challenge"]').click();
+    if(lesson===20){
+      // Recreate the old canonical run without a display-version marker.
+      await page.evaluate(()=>{
+        const legacy=window.JPY5QuizProgress.create(window.JPY5_DATA.noHintQuestions,"challenge");
+        window.JPY5QuizProgress.save(legacy,{replace:true});
+      });
+      await page.reload();
+      await page.locator("#continue-quiz").click();
+      assert.match(await plainText(page.locator('[data-answer="0"]')),/感謝をこめて.*研究報告を送った/u);
+      await page.locator("#quit-quiz").click();
+    }
     assert.equal(await page.locator("#guided-question-setup").isHidden(),true);
     assert.equal(await page.locator("#challenge-mode-note").isVisible(),true);
     assert.match(await page.locator("#start-quiz").innerText(),new RegExp(`${expectedCounts[lesson]} 題`));
     await page.locator("#start-quiz").click();
 
-    const bank=lessonData[lesson].noHintQuestions,first=bank[0],firstPattern=lessonData[lesson].patterns.find(pattern=>pattern.id===first.pattern);
+    const bank=displayBanks[lesson],first=bank[0],firstPattern=lessonData[lesson].patterns.find(pattern=>pattern.id===first.pattern);
+    assert.deepEqual(await page.locator('#quiz-options button').allTextContents(),Array.from(first.options));
+    assert.equal(await page.locator('#quiz-options ruby').count(),0,'All choices receive the same pre-answer reading treatment');
+    await page.reload();
+    await page.locator("#continue-quiz").click();
+    assert.deepEqual(await page.locator('#quiz-options button').allTextContents(),Array.from(first.options));
     const firstPrompt=await plainText(page.locator("#question-prompt"));
     assert.equal(await page.locator('#question-prompt rt').count(),0,'Chinese scenario must not receive Japanese readings');
     assert(!firstPrompt.includes(firstPattern.title),`Lesson ${lesson} revealed the target before answering`);
@@ -124,6 +163,7 @@ try{
     assert.match(feedback,/你所選項目的語氣/);
     assert.match(feedback,/這題重點/);
     assert(feedback.includes(firstPattern.title));
+    assert(feedback.includes(first.choiceFeedback[wrong]));
     assert.match(await page.locator("#next-question").innerText(),/下一個情境|完成辨析/);
     if(lesson===20&&screenshotDirectory)await page.screenshot({path:join(screenshotDirectory,"lesson20-no-hint-feedback-mobile.png"),fullPage:true});
 
@@ -131,6 +171,7 @@ try{
       await page.locator("#next-question").evaluate(button=>button.click());
       assert.notEqual(await plainText(page.locator("#question-prompt")),firstPrompt);
       assert.equal(await page.locator("[data-answer]").count(),4,`Lesson ${lesson} question ${index+1} did not render; ${errors.join(" | ")}`);
+      assert.deepEqual(await page.locator('#quiz-options button').allTextContents(),Array.from(bank[index].options));
       await page.locator(`[data-answer="${bank[index].answer}"]`).click();
     }
     await page.locator("#next-question").evaluate(button=>button.click());
@@ -149,6 +190,8 @@ try{
 
     await page.goto(`${base}/chapter-${lesson}-history.html`);
     assert.match(await page.locator("#history-list").innerText(),/無提示辨析/);
+    await page.locator("#history-list .history-card").nth(1).locator("summary").click();
+    assert((await plainText(page.locator("#history-list .history-card").nth(1))).includes(first.options[wrong]));
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),true,`Lesson ${lesson} mobile page overflows horizontally`);
     assert.deepEqual(errors,[],`Lesson ${lesson} browser errors`);
     if(lesson===18){
@@ -160,6 +203,18 @@ try{
     }
     await page.close();
   }
+  const safari=await webkit.launch();
+  try {
+    const context=await safari.newContext({viewport:{width:1280,height:900},serviceWorkers:"block"});
+    await context.route("**/*",route=>route.request().url().startsWith(base+"/")?route.continue():route.abort());
+    const page=await context.newPage();
+    await page.goto(`${base}/chapter-20-quiz.html`);
+    await page.locator('[data-mode="challenge"]').click();
+    await page.locator("#start-quiz").click();
+    assert.deepEqual(await page.locator('#quiz-options button').allTextContents(),Array.from(displayBanks[20][0].options));
+    if(screenshotDirectory)await page.screenshot({path:join(screenshotDirectory,"lesson20-no-hint-desktop.png"),fullPage:true});
+    await context.close();
+  } finally { await safari.close(); }
 }finally{
   await browserContext.close();
   await browser.close();

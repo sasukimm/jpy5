@@ -1,0 +1,139 @@
+.hy-vocab-support {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem;
+  min-height: 2rem;
+  margin: 0 0 0.5rem;
+}
+.hy-vocab-meta,
+.hy-vocab-rating {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  min-width: 0;
+  color: var(--book-muted, var(--hy-muted));
+  font-size: 0.82rem;
+}
+.hy-vocab-meta {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  min-height: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+.hy-vocab-rating {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  color: var(--book-ink, var(--hy-ink));
+}
+.hy-vocab-rating.is-empty { gap: 0; }
+.hy-vocab-rating [data-vocab-rating-message] { overflow-wrap: anywhere; }
+.hy-vocab-support :is([data-vocab-recall-progress], .hy-vocab-text-button) { white-space: nowrap; }
+.hy-vocab-rating [data-vocab-rating-undo] { min-inline-size: 44px; }
+@media (max-width: 360px) {
+  .hy-vocab-meta, .hy-vocab-rating { gap: .25rem; font-size: .76rem; }
+}
+.hy-vocab-word-unit { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.hy-vocab-lemma,
+.hy-vocab-suffix { white-space: nowrap; }
+.book-vocabulary .vocab-card h2 .hy-vocab-lemma { color: inherit; }
+.hy-vocab-suffix { color: var(--book-muted, var(--hy-muted)); font-size: 0.58em; }
+.hy-vocab-text-button {
+  padding: 0.18rem 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--book-primary, var(--hy-teal));
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.hy-vocab-support [hidden] { display: none; }
+.book-vocabulary #vocab-card-front .hy-vocab-cue {
+  max-width: 30ch;
+  margin-top: 0.3rem;
+  color: var(--book-ink, var(--hy-ink));
+  font: 500 clamp(0.97rem, 3.8vw, 1.25rem)/1.75 var(--book-ja, serif);
+  text-wrap: balance;
+  line-break: strict;
+}
+.hy-vocab-cue mark {
+  padding: 0 0.08em;
+  background: var(--book-soft, var(--hy-surface));
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+.hy-vocab-comparison, .hy-vocab-search-empty {
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--book-line, var(--hy-line));
+  border-radius: 6px;
+  color: var(--book-ink, var(--hy-ink));
+  background: var(--book-surface, var(--hy-surface));
+  font-size: .86rem;
+  line-height: 1.7;
+}
+.hy-vocab-comparison summary {
+  align-content: center;
+  min-height: 44px;
+  color: var(--book-primary, var(--hy-teal));
+  font-weight: 750;
+  cursor: pointer;
+}
+.hy-vocab-comparison p { margin: 0 0 12px; }
+.hy-vocab-search-empty { padding: 12px 14px; }
+.hy-vocab-search-empty h3, .hy-vocab-search-empty p { margin: 0 0 7px; }
+.hy-vocab-search-empty > div { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 680px) {
+  .book-vocabulary .vocab-card { min-height: clamp(15rem, 46svh, 21rem); }
+}
+@media (max-width: 340px) and (max-height: 650px) {
+  .book-vocabulary .vocab-card {
+    min-height: clamp(17.875rem, 46svh, 18.5rem);
+    padding-block: 9px 11px;
+    gap: 6px;
+  }
+  .book-vocabulary #vocab-card-front h2 {
+    margin-block: 5px;
+    font-size: clamp(1.75rem, 9vw, 2.2rem);
+    line-height: 1.2;
+  }
+  .book-vocabulary #vocab-card-front .hy-vocab-cue { line-height: 1.55; }
+  .book-vocabulary #vocab-card-back .card-retained-prompt {
+    margin: 0 0 6px;
+    font-size: 1.02rem;
+    line-height: 1.42;
+  }
+  .book-vocabulary #vocab-card-back .card-revealed-answer {
+    margin-bottom: 4px;
+    line-height: 1.2;
+  }
+  .book-vocabulary #vocab-card-back strong { margin-block: 4px; }
+  .book-vocabulary #vocab-card-back > span { margin-bottom: 2px; }
+}
+.book-vocabulary #vocab-search::placeholder {
+  color: var(--book-muted);
+  font-size: .88rem;
+  opacity: 1;
+}
+.book-vocabulary .vocab-row > .hy-vocab-note-match {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 2px;
+  margin: 0;
+  padding: 6px 9px;
+  border-inline-start: 2px solid var(--book-primary);
+  background: var(--book-tint);
+  color: var(--book-muted);
+  font-size: .78rem;
+  line-height: 1.5;
+}
+.hy-vocab-note-match strong { color: var(--book-primary); }
+@media (max-width: 360px) {
+  .book-vocabulary .vocab-list-tools:has(#vocab-search) { grid-template-columns: minmax(0, 1fr); }
+  .book-vocabulary .vocab-list-tools select { grid-area: 2 / 1; max-width: none; }
+}

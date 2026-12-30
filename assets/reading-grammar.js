@@ -7,10 +7,24 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
   const analyses = dialog.querySelector("[data-grammar-analyses]");
   const closeButton = dialog.querySelector("[data-grammar-close]");
   const mobileTabs = document.querySelector(".reader-mobile-tabs");
+  const article = stage.id === "reading-stage";
+  const lesson = article ? Number(location.pathname.match(/chapter-(\d+)-reading\.html$/)?.[1]) : 0;
+  const isCurrent = key => data.sources[key]?.refs.some(ref =>
+    ref.schoolYear === 5 && ref.lesson === lesson && !ref.related
+  );
+  let header;
+  if (article) {
+    header = document.createElement("header");
+    header.className = "reading-grammar-header";
+    header.append(closeButton);
+    content.before(header);
+    dialog.classList.add("reading-grammar-has-header");
+  }
   const matchesByHit = new WeakMap();
   const books = { "初級 I": "beginner-1", "初級 II": "beginner-2", "中級 I": "intermediate-1" };
   const circledNumbers = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
   let activeHit = null;
+  let activeRange = null;
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -66,7 +80,7 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
         if (part.start < start && start < part.end) start = part.start;
         if (part.start < end && end < part.end) end = part.end;
       }
-      ranges.push({ start, end, entry });
+      ranges.push({ start, end, entry, marks: [] });
     }
     if (!ranges.length) return;
 
@@ -78,12 +92,12 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
     for (let run = 1; run < cuts.length; run++) {
       const start = cuts[run - 1];
       const end = cuts[run];
-      const matches = ranges.filter(range => range.start <= start && end <= range.end).map(range => range.entry);
+      const matches = ranges.filter(range => range.start <= start && end <= range.end);
       const tappedText = text.slice(start, end);
       let parent = fragment;
       if (matches.length && (/[\p{L}\p{N}]/u.test(tappedText) || /^…{2,}$/.test(text))) {
         parent = element("span", "reading-grammar-hit");
-        parent.dataset.grammarHit = [...new Set(matches.map(match => match.key))].join(" ");
+        parent.dataset.grammarHit = [...new Set(matches.map(({ entry }) => entry.key))].join(" ");
         parent.setAttribute("role", "button");
         parent.setAttribute("aria-haspopup", "dialog");
         parent.setAttribute("aria-controls", dialog.id);
@@ -92,6 +106,15 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
         parent.tabIndex = 0;
         prepareHit?.(parent, start, end);
         matchesByHit.set(parent, matches);
+      } else if (article && matches.length) {
+        parent = element("span");
+      }
+      if (parent !== fragment) {
+        if (article) {
+          parent.dataset.grammarMark = "";
+          if (isCurrent(matches[0].entry.key)) parent.dataset.grammarCurrent = "";
+          for (const range of matches) range.marks.push(parent);
+        }
         fragment.append(parent);
       }
       while (partIndex < parts.length && parts[partIndex].start < end) {
@@ -156,7 +179,15 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
     const heading = element(index === 0 ? "h2" : "h3", null, term);
     if (index === 0) heading.id = "reading-grammar-title";
     heading.lang = "ja";
-    section.append(heading, element("p", "reading-grammar-meaning", source.gloss || note));
+    section.append(heading);
+    if (article && term !== text) {
+      const excerpt = element("p", "reading-grammar-excerpt", "文中");
+      const quoted = element("span", null, "「" + text + "」");
+      quoted.lang = "ja";
+      excerpt.append(quoted);
+      section.append(excerpt);
+    }
+    section.append(element("p", "reading-grammar-meaning", source.gloss || note));
     if (source.gloss) section.append(element("p", "reading-grammar-note", note));
     const usage = element("p", "reading-grammar-usage");
     if (source.pattern !== term) {
@@ -201,12 +232,19 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
     return lines.reduce((nearest, rect) => distance(rect) < distance(nearest) ? rect : nearest);
   }
 
+  function highlightRange(range) {
+    for (const mark of activeRange?.marks ?? []) mark.removeAttribute("data-grammar-range-open");
+    activeRange = range;
+    for (const mark of activeRange?.marks ?? []) mark.dataset.grammarRangeOpen = "";
+  }
+
   function setActiveHit(hit) {
     activeHit?.removeAttribute("data-grammar-open");
     activeHit?.setAttribute("aria-expanded", "false");
     activeHit = hit;
     hit?.setAttribute("data-grammar-open", "");
     hit?.setAttribute("aria-expanded", "true");
+    if (article) highlightRange(hit ? matchesByHit.get(hit)[0] : null);
   }
 
   function closeGrammar(restoreFocus = false) {
@@ -235,19 +273,54 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
     const aboveRoom = above - bounds.top;
     if (Math.max(belowRoom, aboveRoom) <= 0) return;
 
-    analyses.replaceChildren(...matches.map(analysis));
+    const panels = matches.map(({ entry }, index) => analysis(entry, index));
+    if (header) {
+      if (matches.length > 1) {
+        const controls = matches.map((range, index) => {
+          const button = element("button", "reading-grammar-show-range", "標出原文");
+          button.type = "button";
+          button.setAttribute("aria-label", "標出原文「" + range.entry.text + "」");
+          button.setAttribute("aria-pressed", String(index === 0));
+          button.addEventListener("click", () => {
+            highlightRange(range);
+            for (const control of controls) control.setAttribute("aria-pressed", String(control === button));
+          });
+          panels[index].append(button);
+          return button;
+        });
+      }
+      const primary = panels[0];
+      const title = primary.querySelector("h2");
+      header.replaceChildren(title, closeButton);
+      const otherMeanings = panels.slice(1);
+      analyses.replaceChildren(primary);
+      if (otherMeanings.length) {
+        const details = element("details", "reading-grammar-other");
+        const summary = element("summary", null, "其他文法解釋（" + otherMeanings.length + "）");
+        details.append(summary, ...otherMeanings);
+        analyses.append(details);
+      }
+    } else {
+      analyses.replaceChildren(...panels);
+    }
     onOpen?.(hit, analyses);
     setActiveHit(hit);
     content.scrollTop = 0;
     dialog.style.width = `${width}px`;
     dialog.style.left = `${Math.max(bounds.left, Math.min(anchor.left, bounds.right - width))}px`;
-    dialog.style.maxHeight = `${bounds.bottom - bounds.top}px`;
+    const available = bounds.bottom - bounds.top;
+    const source = hit.closest(".translation-original");
+    const lineHeight = source ? Number.parseFloat(getComputedStyle(source).lineHeight) : 0;
+    const reserve = article && document.documentElement.clientWidth <= 540 && Number.isFinite(lineHeight)
+      ? lineHeight * 2 : 0;
+    const cap = Math.min(available, Math.max(110, available - reserve));
+    dialog.style.maxHeight = cap + "px";
     dialog.style.top = `${bounds.top}px`;
     dialog.style.bottom = "auto";
     if (!dialog.open) dialog.show();
 
     const fitBelow = belowRoom >= dialog.getBoundingClientRect().height || belowRoom >= aboveRoom;
-    dialog.style.maxHeight = `${fitBelow ? belowRoom : aboveRoom}px`;
+    dialog.style.maxHeight = Math.min(cap, fitBelow ? belowRoom : aboveRoom) + "px";
     dialog.style.top = fitBelow ? `${below}px` : "auto";
     // Pin the bottom edge above the same line when a reference expands.
     dialog.style.bottom = fitBelow ? "auto" : `${document.documentElement.clientHeight - above}px`;
@@ -298,6 +371,7 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
   window.visualViewport?.addEventListener("scroll", () => closeGrammar());
 
   function alternate() {
+    if (article) return;
     for (const [index, hit] of stage.querySelectorAll("[data-grammar-hit]").entries()) {
       hit.classList.toggle("reading-grammar-hit-alternate", index % 2 === 1);
     }
@@ -307,7 +381,7 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
     if (activeHit && !stage.contains(activeHit)) closeGrammar();
   }
 
-  return { annotate, alternate, closeGrammar, closeIfDetached };
+  return { annotate, alternate, closeGrammar, closeIfDetached, isCurrent };
 };
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -315,9 +389,26 @@ document.addEventListener("DOMContentLoaded", () => {
   const stage = document.querySelector("#reading-stage");
   const annotations = window.JPY5GrammarAnnotations(stage, data);
   if (!annotations) return;
-  const { annotate, alternate, closeGrammar, closeIfDetached } = annotations;
+  const { annotate, closeGrammar, closeIfDetached, isCurrent } = annotations;
   const sentenceToggle = () => stage.querySelector("[data-reader-sentences]");
   let grammarEnabled = false;
+  const scopeKey = "jpy5-reading-grammar-scope-v1";
+  let preference;
+  try {
+    const saved = localStorage.getItem(scopeKey);
+    if (saved === "all" || saved === "current") preference = saved;
+  } catch { /* Keep the display choice usable without storage. */ }
+  let currentOnly = preference !== "all";
+  const scope = document.createElement("div");
+  scope.className = "reader-grammar-scope";
+  scope.setAttribute("role", "group");
+  scope.setAttribute("aria-label", "文法註釋範圍");
+  scope.innerHTML = '<button type="button" data-reader-grammar-scope="all">全部</button>' +
+    '<button type="button" data-reader-grammar-scope="current">本課文法</button>';
+  const [allButton, currentButton] = scope.children;
+  const modeNote = document.createElement("p");
+  modeNote.className = "reader-grammar-mode-note";
+  modeNote.textContent = "逐句點讀暫停，關閉文法註釋後會恢復。";
   let restoreSentences = false;
   let syncingSentenceToggle = false;
 
@@ -340,28 +431,54 @@ document.addEventListener("DOMContentLoaded", () => {
       sentences.parentElement.classList.add("reader-grammar-aids");
     }
     grammar.setAttribute("aria-pressed", String(grammarEnabled));
+    if (grammarEnabled && restoreSentences) {
+      modeNote.id = "reader-grammar-mode-note";
+      grammar.setAttribute("aria-describedby", modeNote.id);
+    } else grammar.removeAttribute("aria-describedby");
+    const aids = sentences.parentElement;
+    if (!aids.contains(scope)) aids.append(scope);
+    if (!aids.contains(modeNote)) aids.append(modeNote);
+    scope.hidden = !grammarEnabled;
+    modeNote.hidden = !grammarEnabled || !restoreSentences;
+    allButton.setAttribute("aria-pressed", String(!currentOnly));
+    currentButton.setAttribute("aria-pressed", String(currentOnly));
     if (!grammarEnabled) return;
 
     setSentenceMode(sentences, false);
+    const entries = id => currentOnly ? data.sentences[id]?.filter(({ key }) => isCurrent(key)) : data.sentences[id];
     const heading = stage.querySelector(".reader-article-heading h1");
-    if (heading) annotate(heading, data.sentences.title);
+    if (heading) annotate(heading, entries("title"));
     for (const sentence of stage.querySelectorAll(".translation-original [data-reading-sentence]")) {
-      annotate(sentence, data.sentences[sentence.dataset.readingSentence]);
+      annotate(sentence, entries(sentence.dataset.readingSentence));
     }
-    alternate();
   }
 
-  function exitGrammar() {
-    grammarEnabled = false;
+  function clearAnnotations() {
     closeGrammar();
     const parents = new Set();
-    for (const hit of stage.querySelectorAll("[data-grammar-hit]")) {
+    for (const hit of stage.querySelectorAll("[data-grammar-mark]")) {
       parents.add(hit.parentElement);
       hit.replaceWith(...hit.childNodes);
     }
     parents.forEach(parent => parent.normalize());
+  }
+
+  function exitGrammar() {
+    grammarEnabled = false;
+    clearAnnotations();
     refresh();
   }
+
+  scope.addEventListener("click", event => {
+    const button = event.target.closest("[data-reader-grammar-scope]");
+    if (!button) return;
+    preference = button === currentButton ? "current" : "all";
+    try { localStorage.setItem(scopeKey, preference); } catch {}
+    if (button.getAttribute("aria-pressed") === "true") return;
+    currentOnly = preference === "current";
+    clearAnnotations();
+    refresh();
+  });
 
   stage.addEventListener("click", event => {
     if (event.target.closest("[data-reader-grammar]")) {

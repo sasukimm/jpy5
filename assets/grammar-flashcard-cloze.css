@@ -1,0 +1,85 @@
+#card-front [data-grammar-blank] {
+  display: inline-block;
+  white-space: nowrap;
+}
+.book-flashcards .grammar-card-heading { margin-block-end: 0; }
+.book-flashcards .book-deck-selector:has([data-card-settings]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-block-end: 5px;
+}
+
+.book-flashcards .flashcard-area > .study-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) 3.1em;
+  gap: 0 8px;
+  min-height: 44px;
+  margin: 0;
+  line-height: 1.4;
+}
+.grammar-card-rating { text-align: end; }
+.grammar-card-undo {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--book-primary);
+  font: inherit;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.book-flashcards .grammar-card-toolbar .card-actions { margin: 0; }
+.book-flashcards .grammar-card-toolbar .card-actions button:disabled { opacity: .55; cursor: default; }
+.book-flashcards .flashcard-area > .flashcard {
+  min-height: clamp(245px, 34vw, 360px);
+  border-radius: 12px;
+}
+.book-flashcards .flashcard-area > .flashcard[aria-expanded="true"] {
+  grid-template-rows: auto auto auto;
+  text-align: start;
+}
+.book-flashcards .flashcard[aria-expanded="true"] .card-retained-block,
+.book-flashcards .flashcard[aria-expanded="true"] .card-revealed-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.grammar-card-return { margin-block-start: 10px; }
+
+@media (max-width: 390px) {
+  .book-flashcards .grammar-card-toolbar .card-actions button { min-height: 51px; }
+  .book-flashcards #card-back .card-retained-block h2 { font-size: clamp(1.12rem, 5.7vw, 1.3rem); line-break: strict; }
+  .book-flashcards #card-back .card-retained-block :is(mark.grammar-target, .grammar-card-answer-unit) {
+    display: inline-block;
+    white-space: nowrap;
+  }
+  .book-flashcards .flashcard:has(#card-front:not([hidden]) [data-grammar-blank]) {
+    padding-inline: 12px;
+  }
+  .book-flashcards .book-deck-selector:has([data-deck="examples"].active) + .flashcard-area #card-front h2:has([data-grammar-blank]) {
+    font-size: clamp(1.15rem, 5vw, 1.35rem);
+    line-height: 1.58;
+  }
+}
+
+.book-grammar-review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-block: 4px 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--book-line);
+  border-inline-start: 3px solid var(--book-primary);
+  border-radius: 7px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+}
+.book-grammar-review p { margin: 2px 0 0; font-size: .82rem; color: var(--book-muted); }
+.book-grammar-review a { display: inline-flex; align-items: center; min-height: 44px; color: var(--book-primary); font-size: .83rem; }

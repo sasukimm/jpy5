@@ -37,8 +37,30 @@ try {
       await page.goto(url);
       await passage.locator(".translation-original").first().waitFor();
       await page.evaluate(() => window.scrollTo({top: 500, behavior: "instant"}));
-      assert(await page.locator(".reader-mobile-tabs").evaluate(node => node.getBoundingClientRect().bottom < 0));
-      await page.evaluate(() => window.scrollTo({top: 0, behavior: "instant"}));
+      if (width === 1280) {
+        const desktop = await page.evaluate(() => {
+          const text = document.querySelector("#reading-stage");
+          const practice = document.querySelector(".reader-companion");
+          const tabs = document.querySelector(".reader-mobile-tabs");
+          const dock = document.querySelector("[data-reading-dock]");
+          text.scrollTop = 140;
+          const questionsStayedPut = practice.scrollTop === 0;
+          practice.scrollTop = 140;
+          const bounds = dock.getBoundingClientRect();
+          const result = { document: document.documentElement.scrollHeight, windowScroll: window.scrollY,
+            separate: questionsStayedPut && text.scrollTop > 0 && practice.scrollTop > 0,
+            controlsVisible: tabs.getBoundingClientRect().top >= 0 && bounds.bottom <= innerHeight,
+            clear: text.getBoundingClientRect().bottom <= bounds.top && practice.getBoundingClientRect().bottom <= bounds.top };
+          text.scrollTop = 0;
+          practice.scrollTop = 0;
+          return result;
+        });
+        assert(desktop.document <= height + 1 && desktop.windowScroll === 0, "Desktop must stay within the viewport");
+        assert(desktop.separate && desktop.controlsVisible && desktop.clear, "Two reading columns scroll independently below the tabs and above the player");
+      } else {
+        assert(await page.locator(".reader-mobile-tabs").evaluate(node => node.getBoundingClientRect().bottom < 0));
+        await page.evaluate(() => window.scrollTo({top: 0, behavior: "instant"}));
+      }
       assert.equal(await translationToggle.getAttribute("aria-pressed"), "false");
       assert.equal(await page.locator(".lesson-quick-switcher").count(), 0);
       assert.equal(await page.getByRole("button", { name: "雙語對照" }).count(), 0);
@@ -76,6 +98,13 @@ try {
         assert.equal(await rows.first().locator('button.selected').count(), 1);
       }
       await chooseReadingActivity(page, 'find');
+      const clue = practice.locator('[data-find-hint]');
+      const expectedClue = await page.evaluate(() => window.JPY5_READING.find[0].hint);
+      assert.equal(await clue.count(), 1, `Lesson ${lesson} gives optional access to its reading cue`);
+      assert.equal(await clue.locator('p').textContent(), expectedClue);
+      assert.equal(await clue.locator('p').isVisible(), false, 'A fresh paragraph search hides the keyword cue');
+      await clue.locator('summary').press('Enter');
+      assert.equal(await clue.locator('p').isVisible(), true, 'The cue is one keyboard action away');
       for (const theme of ['dark', 'light']) {
         const contrast = await practice.locator('.find-prompt').evaluate((box, theme) => {
           document.documentElement.dataset.theme = theme;
@@ -83,13 +112,20 @@ try {
             .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
             .reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], .05);
           const bg = luminance(getComputedStyle(box).backgroundColor);
-          return Array.from(box.querySelectorAll(':scope > h3, :scope > p, .exercise-source-page, a'), node => {
+          return Array.from(box.querySelectorAll(':scope > h3, .exercise-source-page, a, [data-find-hint] p'), node => {
             const fg = luminance(getComputedStyle(node).color);
-            return Math.max(fg / bg, bg / fg);
+            const surface = node.closest('[data-find-hint]');
+            const localBg = surface ? luminance(getComputedStyle(surface).backgroundColor) : bg;
+            return Math.max(fg / localBg, localBg / fg);
           });
         }, theme);
         assert(contrast.length >= 2 && Math.min(...contrast) >= 4.5, 'Find question and source contrast in ' + theme);
       }
+      const correctParagraph = await page.evaluate(() => window.JPY5_READING.find[0].answer);
+      await practice.locator(`[data-find="${correctParagraph}"]`).click();
+      const nextFind = practice.locator('.find-next');
+      await nextFind.click();
+      assert.equal(await clue.locator('p').isVisible(), false, 'The hint closes for the next question');
       await chooseReadingActivity(page, 'quiz');
       assert.equal(await practice.locator("[data-reader-quiz]").count(), 1);
       assert.equal(await practice.locator("[data-reader-quiz] fieldset legend").count(), 1);

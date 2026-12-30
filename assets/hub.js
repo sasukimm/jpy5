@@ -5,8 +5,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const reading = JPY5.read("reading", {answered:{},attempts:[]});
   const conversation = JPY5.read("conversation", {attempts:0,marks:{},comprehensionAnswers:{}});
   const set = (name, value) => { const node=document.querySelector(`[data-progress="${name}"]`); if(node)node.textContent=value; };
-  const vocabDone = Object.keys(vocab.results || {}).length;
-  const grammarDone = Object.keys(flashcards.results || {}).length;
+  const ratedCount = state => Object.values(state.results || {}).filter(result => result === "right" || result === "wrong").length;
+  const vocabDone = ratedCount(vocab);
+  const grammarDone = ratedCount(flashcards);
   const completed = new Set(Object.keys(reading.answered || {}));
   // Older reading exams recorded question IDs only in the attempt history.
   for (const attempt of Array.isArray(reading.attempts) ? reading.attempts : []) {

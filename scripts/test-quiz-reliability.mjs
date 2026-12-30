@@ -25,17 +25,23 @@ try{
       localStorage.setItem(prefix+'settings',JSON.stringify({mode:'practice',selected:window.JPY5_DATA.patterns.map(p=>p.id),starredOnly:true}));
     },{prefix,ids});
     await page.reload();await page.locator('#start-quiz').click();
-    assert.equal(await page.locator('#quiz-options button[lang="zh-Hant"]').count(),bank[0].options.length);
+    const shown=await page.evaluate(q=>window.JPY5QuizAssessment.present(JPY5.read('quiz.activeRun',null),q),bank[0]);
+    const optionLanguage=shown.assessment?'ja':'zh-Hant';
+    const correctSentence=shown.options[shown.answer];
+    const textWithoutRuby=locator=>locator.evaluateAll(nodes=>nodes.map(node=>{
+      const copy=node.cloneNode(true);copy.querySelectorAll('rt').forEach(rt=>rt.remove());return copy.textContent;
+    }));
+    assert.equal(await page.locator(`#quiz-options button[lang="${optionLanguage}"]`).count(),bank[0].options.length);
     assert.equal(await page.locator('#quiz-options rt').count(),0);
     await page.locator(`[data-answer="${bank[0].answer}"]`).click();await page.locator('#next-question').click();await page.locator('#quiz-result').waitFor({state:'visible'});
-    assert.deepEqual(await page.locator('#result-details p [lang="zh-Hant"]').allTextContents(),Array(2).fill(bank[0].options[bank[0].answer]));
+    assert.deepEqual(await textWithoutRuby(page.locator(`#result-details p [lang="${optionLanguage}"]`)),Array(2).fill(correctSentence));
     assert.deepEqual(await page.evaluate(prefix=>JSON.parse(localStorage.getItem(prefix+'lastWrong')),prefix),ids.slice(1),'filtered correct run preserves unattempted old mistakes');checks++;
     await page.evaluate(async()=>{await Promise.all([finish(),finish()]);});
     assert.equal(await page.evaluate(prefix=>JSON.parse(localStorage.getItem(prefix+'history')).length,prefix),2,'repeated finish records once');checks++;
     assert.equal(await page.evaluate(prefix=>localStorage.getItem(prefix+'activeRun'),prefix),null);
     const historyPage=await context.newPage();
     await historyPage.goto(base+`/chapter-${lesson}-history.html`);
-    assert.deepEqual(await historyPage.locator('.history-answer [lang="zh-Hant"]').allTextContents(),Array(2).fill(bank[0].options[bank[0].answer]));
+    assert.deepEqual(await textWithoutRuby(historyPage.locator(`.history-answer > span > [lang="${optionLanguage}"]`)),Array(2).fill(correctSentence));
     await historyPage.close();
     await page.evaluate(({prefix,id})=>localStorage.setItem(prefix+'starred',JSON.stringify([id])),{prefix,id:ids[1]});
     await page.reload();await page.locator('#start-quiz').click();await page.locator(`[data-answer="${bank[1].answer}"]`).click();await page.locator('#next-question').click();await page.locator('#quiz-result').waitFor({state:'visible'});

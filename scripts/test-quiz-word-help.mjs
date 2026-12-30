@@ -99,7 +99,9 @@ try {
   const offline=await browser.newContext();const op=await offline.newPage();op.on('pageerror',e=>errors.push(e.message));
   await op.goto(url);
   await op.waitForFunction(()=>!!navigator.serviceWorker.controller&&document.querySelector('.pwa-status')?.dataset.state==='online');
-  await op.locator('.pwa-status').click();await op.locator('[data-offline-download]').click();
+  await op.locator('.site-utilities:has(.pwa-status) > summary').click();
+  await op.locator('.site-utilities[open] .pwa-status').click();
+  await op.locator('[data-offline-download]').click();
   await op.waitForFunction(()=>document.querySelector('.pwa-status')?.dataset.state==='ready',null,{timeout:90000});
   await offline.setOffline(true);await op.reload();
   await op.locator('#quiz13-III .teacher-word-bank button').first().hover();

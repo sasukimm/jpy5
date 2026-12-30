@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="zh-Hant">
-  <head>
+  <head><script src="assets/site-theme.js"></script>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#F8F7F3">
     <title>文章 · 日本語 Year 5</title>
-    <link rel="icon" href="assets/app-icon.png">
+    <link rel="icon" href="assets/hiyori-favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="assets/app-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="assets/styles.css?v=32">
@@ -19,10 +19,12 @@
     <script src="assets/posts.js?v=3" defer></script>
     <script src="assets/analytics.js" defer></script>
     <link rel="stylesheet" href="assets/study-design.css?v=1">
+  <link rel="stylesheet" href="assets/hiyori.css">
+  <link rel="stylesheet" href="assets/hiyori-interior.css">
 </head>
   <body class="book-editorial book-archive">
     <header class="site-header">
-      <a class="brand" href="index.html" aria-label="日本語 Year 5 首頁">
+      <a class="brand" href="index.html" title="返回首頁">
         <span class="brand-mark" aria-hidden="true">五</span>
         <span>日本語 <b>Year 5</b></span>
       </a>
@@ -48,10 +50,10 @@
     </header>
     <main class="archive-page">
       <h1>文章</h1>
-      <section class="archive-controls" data-archive-controls aria-label="篩選文章" hidden>
+      <section class="archive-controls" data-archive-controls data-archive-index="assets/article-search.json" aria-label="篩選文章" hidden>
         <div class="archive-search">
           <label for="archive-search">搜尋文章</label>
-          <input id="archive-search" data-archive-search type="search" placeholder="輸入中文或日文關鍵字" aria-controls="archive-posts">
+          <input id="archive-search" data-archive-search type="search" placeholder="搜尋標題、內文或練習題" aria-controls="archive-posts">
         </div>
         <details class="archive-filters" open>
           <summary>篩選 <span data-archive-selection></span></summary>
@@ -73,6 +75,46 @@
         <button type="button">清除篩選，顯示全部文章</button>
       </div>
       <ul id="archive-posts" class="post-list" data-posts="all">
+          <li class="post-card" data-topic="grammar" data-lesson="16">
+            <a href="article-lesson-16-ferry-ticket.html">
+              <h2>風一吹，張船飛差啲跌落海</h2>
+              <p>喺渡輪碼頭練「危うく～ところだった」，分清差啲發生同已經發生，再用一句講出有幾好彩。</p>
+              <p class="post-meta"><span>文法詞彙</span><span>第 16 課</span><span>延伸練習</span><time datetime="2026-12-30">2026.12.30</time><span>約 4 分鐘</span></p>
+              <span class="post-arrow" aria-hidden="true">↗</span>
+            </a>
+          </li>
+          <li class="post-card" data-topic="conversation" data-lesson="17">
+            <a href="article-lesson-17-visiting-a-teacher.html">
+              <h2>探返舊老師，手信未拎出嚟先講乜？</h2>
+              <p>由返學校探舊老師開始，練「ご無沙汰しております」，再將一句寒暄接到送手信。</p>
+              <p class="post-meta"><span>會話聆聽</span><span>第 17 課</span><span>延伸練習</span><time datetime="2026-12-30">2026.12.30</time><span>約 4 分鐘</span></p>
+              <span class="post-arrow" aria-hidden="true">↗</span>
+            </a>
+          </li>
+          <li class="post-card" data-topic="conversation" data-lesson="18">
+            <a href="article-lesson-18-making-up-backstage.html">
+              <h2>拆完舞台，點向拍檔講返聲對唔住？</h2>
+              <p>由後台嗌交到講和，練「言い過ぎた」同「私こそ、ごめん」，分清回應道歉同自己道歉。</p>
+              <p class="post-meta"><span>會話聆聽</span><span>第 18 課</span><span>延伸練習</span><time datetime="2026-12-30">2026.12.30</time><span>約 4 分鐘</span></p>
+              <span class="post-arrow" aria-hidden="true">↗</span>
+            </a>
+          </li>
+          <li class="post-card" data-topic="writing" data-lesson="19">
+            <a href="article-lesson-19-school-radio.html">
+              <h2>拍片識得校聲，點樣幫到校園電台？</h2>
+              <p>用申請加入校園電台嘅短文練「経験を～に生かす」，將做過嘅事同而家想做嘅工作扣起。</p>
+              <p class="post-meta"><span>寫作練習</span><span>第 19 課</span><span>延伸練習</span><time datetime="2026-12-30">2026.12.30</time><span>約 4 分鐘</span></p>
+              <span class="post-arrow" aria-hidden="true">↗</span>
+            </a>
+          </li>
+          <li class="post-card" data-topic="conversation" data-lesson="20">
+            <a href="article-lesson-20-repair-cafe-interview.html">
+              <h2>訪問街坊修理班，問完第一題點追問？</h2>
+              <p>喺街坊修理班做個短訪問，練「伺いたいんですが」開場，再拎住對方答過嘅一點追落去。</p>
+              <p class="post-meta"><span>會話聆聽</span><span>第 20 課</span><span>延伸練習</span><time datetime="2026-12-30">2026.12.30</time><span>約 4 分鐘</span></p>
+              <span class="post-arrow" aria-hidden="true">↗</span>
+            </a>
+          </li>
           <li class="post-card" data-topic="conversation" data-lesson="15">
             <a href="article-lesson-15-accepting-offers.html">
               <h2>人哋主動借遮，點樣有禮貌咁接受？</h2>

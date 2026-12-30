@@ -4,10 +4,15 @@ const SDK='https://www.gstatic.com/firebasejs/10.14.1';
 export const CLOUD_SCHEMA_VERSION=1;
 export const GUEST_SNAPSHOT_KEY='jpy5-sync-guest-progress';
 const migrationKey=uid=>`jpy5-sync-migration-${uid}`;
-export const syncableKey=key=>/^jpy5\.chapter(?:13|14|15|16|17|18|19|20)\.(?!theme$|quiz\.activeRun$)/.test(key)||key==='jpy5-learning-guide-checklist-v1';
+export const syncableKey=key=>/^jpy5\.chapter(?:13|14|15|16|17|18|19|20)\.(?!theme$|(?:quiz|hiyori)\.activeRun$)/.test(key)||key==='jpy5-learning-guide-checklist-v1';
 const ownerKey = 'jpy5-sync-local-owner';
+const practiceMigrationOwnerKey = 'jpy5-sync-hiyori-migration-owner';
 const accountSnapshotKey = uid => `jpy5-sync-local-account-${uid}`;
-const draftKey = key => /^jpy5\.chapter(?:1[3-9]|20)\.quiz\.activeRun$/.test(key);
+const practiceKey = key => /^jpy5\.chapter(?:1[3-9]|20)\.hiyori\.v1$/.test(key);
+const practiceDraftKey = key => /^jpy5\.chapter(?:1[3-9]|20)\.hiyori\.activeRun$/.test(key);
+const draftKey = key => /^jpy5\.chapter(?:1[3-9]|20)\.quiz\.activeRun$/.test(key) || practiceDraftKey(key);
+const practiceFeedbackKey = key => practiceKey(key) || /^jpy5\.chapter(?:1[3-9]|20)\.(?:quiz\.(?:lastWrong|history)|vocabulary\.cards\.v2|flashcards)$/.test(key);
+const notifyPractice = type => globalThis.window?.dispatchEvent?.(new Event(type));
 
 function switchProgressOwner(uid) {
   const owner = localStorage.getItem(ownerKey);
@@ -30,14 +35,25 @@ function switchProgressOwner(uid) {
   }
   const guest = JSON.parse(localStorage.getItem(GUEST_SNAPSHOT_KEY) || '{}');
   const saved = uid && localStorage.getItem(accountSnapshotKey(uid));
-  const destination = saved ? JSON.parse(saved) : guest;
+  let destination = saved ? JSON.parse(saved) : uid
+    ? Object.fromEntries(Object.entries(guest).filter(([key]) => !practiceKey(key) && !practiceDraftKey(key)))
+    : guest;
+  const guestPractice = Object.fromEntries(Object.entries(guest).filter(([key]) => practiceKey(key)));
+  const migratePractice = uid && !localStorage.getItem(practiceMigrationOwnerKey) && Object.keys(guestPractice).length;
+  if (migratePractice) {
+    for (const [key, value] of Object.entries(guestPractice)) {
+      destination[key] = Object.hasOwn(destination, key) ? encode(mergePractice(decode(destination[key]), decode(value))) : value;
+    }
+  }
   // Back up before replacing. Only study progress and device-local quiz
   // drafts change owners; account credentials and preferences are separate.
   for (const key of Object.keys(current)) if (!(key in destination)) localStorage.removeItem(key);
   for (const [key,value] of Object.entries(destination)) {
     if (syncableKey(key) || draftKey(key)) localStorage.setItem(key,value);
   }
+  if (migratePractice) localStorage.setItem(practiceMigrationOwnerKey, uid);
   localStorage.setItem(ownerKey,target);
+  if ((owner || 'guest') !== target) notifyPractice('hy:owner');
   return JSON.stringify(current) !== JSON.stringify(destination);
 }
 
@@ -78,6 +94,39 @@ function selectReadingExam(left,right) {
   // Legacy undated drafts or simultaneous edits need a direction-independent tie break.
   return JSON.stringify(left)>=JSON.stringify(right)?left:right;
 }
+function mergePractice(local, cloud) {
+  const cards = {};
+  const validResults = new Set(['correct', 'incorrect', 'self', 'again', 'read']);
+  for (const state of [local, cloud]) {
+    if (!state?.cards || typeof state.cards !== 'object' || Array.isArray(state.cards)) continue;
+    for (const [key, record] of Object.entries(state.cards)) {
+      if (!/^[\w-]{1,100}$/.test(key) || Object.hasOwn(Object.prototype, key) || !record) continue;
+      const { id, at, due, level, result, form, recovered, textStage, deferred, contextVersion } = record;
+      if (typeof id !== 'string' || !id || id.length > 100 || !Number.isSafeInteger(at) || at < 0
+          || typeof due !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(due)
+          || !Number.isInteger(level) || level < 0 || level > 5 || !validResults.has(result)) continue;
+      const candidate = { id, at, due, level, result };
+      if (Number.isInteger(form) && form >= 0 && form <= 3) candidate.form = form;
+      if (recovered === true && (result === 'correct' || result === 'self')) candidate.recovered = true;
+      if (result === 'read' && Number.isInteger(textStage) && textStage >= 1 && textStage <= 4) candidate.textStage = textStage;
+      if (deferred === true && (result === 'incorrect' || result === 'again' || result === 'read')) candidate.deferred = true;
+      if (Number.isSafeInteger(contextVersion) && contextVersion > 0) candidate.contextVersion = contextVersion;
+      const previous = cards[key];
+      if (!previous || at > previous.at || (at === previous.at && id > previous.id)) {
+        cards[key] = candidate;
+      } else if (at === previous.at && id === previous.id) {
+        // Older clients may have dropped the version from a copy of this same attempt.
+        const { contextVersion: incomingVersion, ...incoming } = candidate;
+        const { contextVersion: savedVersion, ...saved } = previous;
+        const preferred = JSON.stringify(incoming) > JSON.stringify(saved) ? incoming : saved;
+        const version = Math.max(incomingVersion ?? 0, savedVersion ?? 0);
+        cards[key] = version ? { ...preferred, contextVersion: version } : preferred;
+      }
+    }
+  }
+  return { cards: Object.fromEntries(Object.entries(cards).sort(([a], [b]) => a.localeCompare(b))) };
+}
+
 function mergeReading(local,cloud) {
   if(!local||typeof local!=='object'||Array.isArray(local))return cloud;
   if(!cloud||typeof cloud!=='object'||Array.isArray(cloud))return local;
@@ -96,13 +145,48 @@ function mergeValue(local,cloud){
   }
   return local; // Existing-device value wins only for an irreconcilable scalar conflict.
 }
+const cardRatings = new Map([['wrong', 0], ['right', 1], [null, 2]]);
+function mergeCardRatings(local, cloud) {
+  const merged = mergeValue(local, cloud);
+  if (!merged?.ratingUpdatedAt || !merged.results) return merged;
+  for (const id of Object.keys(merged.ratingUpdatedAt)) {
+    const rating = state => {
+      const at = state?.ratingUpdatedAt?.[id];
+      const value = state?.results?.[id];
+      return Number.isSafeInteger(at) && at > 0 && cardRatings.has(value) ? { at, value } : null;
+    };
+    const left = rating(local);
+    const right = rating(cloud);
+    const useRight = right && (!left || right.at > left.at ||
+      (right.at === left.at && cardRatings.get(right.value) > cardRatings.get(left.value)));
+    const latest = useRight ? right : left;
+    if (!latest) continue;
+    merged.results[id] = latest.value;
+    merged.ratingUpdatedAt[id] = latest.at;
+  }
+  if (merged.firstRatings) {
+    for (const [id, attempts] of Object.entries(merged.firstRatings)) {
+      if (!attempts || typeof attempts !== 'object' || Array.isArray(attempts)) continue;
+      for (const at of Object.keys(attempts)) {
+        const a = local?.firstRatings?.[id]?.[at];
+        const b = cloud?.firstRatings?.[id]?.[at];
+        if (a === null || b === null) attempts[at] = null;
+        else if (a === 'wrong' || b === 'wrong') attempts[at] = 'wrong';
+        else if (a === 'right' || b === 'right') attempts[at] = 'right';
+      }
+    }
+  }
+  return merged;
+}
 // This preserves every cloud-only key and merges structured records recursively. The
 // current device wins an irreconcilable scalar conflict, matching Japanese Study's
 // conservative local-default conflict handling.
 export function mergeSnapshots(local={},cloud={}){
   const progress=Object.fromEntries(Object.entries(cloud).filter(([key])=>syncableKey(key)));
   for(const [key,value] of Object.entries(local))if(syncableKey(key)) {
-    const merge=/^jpy5\.chapter(?:1[3-9]|20)\.reading$/.test(key)?mergeReading:mergeValue;
+    const merge = practiceKey(key) ? mergePractice
+      : /^jpy5\.chapter(?:1[3-9]|20)\.reading$/.test(key) ? mergeReading
+      : /\.(?:flashcards|vocabulary\.cards\.v2)$/.test(key) ? mergeCardRatings : mergeValue;
     progress[key]=key in progress?encode(merge(decode(value),decode(progress[key]))):value;
   }
   for(let lesson=13;lesson<=20;lesson++){
@@ -167,12 +251,17 @@ function homeUi(sync){
 export function initialiseFirebaseSync(serviceFactory=createService){
   if(window.JPY5Sync)return window.JPY5Sync;
   let service,user=null,active=false,timer=null,pending=false,inFlight=null,unsubscribe=null,generation=0;
-  let writingGeneration;
+  let writingGeneration, statusState, bootstrapping=null, loadingProgress=null, authResolved=false;
+  const offline=()=>navigator.onLine===false;
+  const offlineStatus=()=>sync.status('offline',user?'離線時仍可學習，進度保存在此裝置':'離線學習，進度保存在此裝置');
+  const hasOwner=(epoch,uid)=>epoch===generation && user?.uid===uid && localStorage.getItem(ownerKey)===`account:${uid}`;
   const sync={
     user:null,ready:false,render:null,setLoginReady:()=>{},
-    status(state,message){sync.render?.({user,state,message});},
+    status(state,message){statusState=state;sync.render?.({user,state,message});},
     localChanged(){if(!active)return;pending=true;sync.status('pending','尚未同步');clearTimeout(timer);timer=setTimeout(()=>sync.flush(),1200);},
     async flush(){
+      if(!service && !await ensureService()) return false;
+      if(user && !active) return loadProgress();
       if(inFlight) {
         const previousGeneration=writingGeneration;
         const written=await inFlight;
@@ -185,79 +274,192 @@ export function initialiseFirebaseSync(serviceFactory=createService){
       return inFlight;
     },
     async login(){
+      if(offline())throw new Error('連線後可使用 Google 登入。');
       if(!service)throw new Error('正在準備 Google 登入…');
       const provider=new service.authSdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
       try{return await service.authSdk.signInWithPopup(service.auth,provider);}
       catch(error){if(['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(error.code))throw new Error('已取消 Google 登入。');if(error.code==='auth/popup-blocked')throw new Error('登入視窗被封鎖，請允許彈出視窗後重試。');throw new Error('Google 登入失敗，請稍後再試。');}
     },
-    async logout(){if(!await sync.flush())throw new Error('尚有未同步進度。');return service.authSdk.signOut(service.auth);}
+    async logout(){
+      const epoch=generation;
+      if(active && !await sync.flush()){
+        if(epoch!==generation)return;
+        throw new Error('尚有未同步進度。');
+      }
+      if(epoch===generation)return service.authSdk.signOut(service.auth);
+    }
   };
   async function writeProgress(){
     if(!active||!user||!pending)return true;
-    if(!navigator.onLine){sync.status('offline','等待網絡連線');return false;}
+    if(offline()){offlineStatus();return false;}
     const epoch=generation,uid=user.uid;
     pending=false;sync.status('syncing','同步中…');
     try{
       const ref=service.firestoreSdk.doc(service.db,'jpy5Users',uid);
       const written=await service.firestoreSdk.runTransaction(service.db,async transaction=>{
         const doc=await transaction.get(ref),data=doc.exists()?doc.data():null;
-        if(epoch!==generation||user?.uid!==uid||localStorage.getItem(ownerKey)!==`account:${uid}`)throw new Error('Account changed during progress sync');
+        if(!hasOwner(epoch,uid))throw new Error('Account changed during progress sync');
         if(data&&data.schemaVersion!==CLOUD_SCHEMA_VERSION)throw new Error('Unsupported progress schema');
         const progress=mergeSnapshots(snapshotFromStorage(),data?.progress||{});
         transaction.set(ref,cloudState(progress,service.firestoreSdk.serverTimestamp()));return progress;
       });
-      if(epoch===generation&&user?.uid===uid&&localStorage.getItem(ownerKey)===`account:${uid}`){applySnapshot(mergeSnapshots(snapshotFromStorage(),written));sync.status('synced',`已同步 · ${new Intl.DateTimeFormat('zh-HK',{dateStyle:'short',timeStyle:'short'}).format(new Date())}`);}
+      if(hasOwner(epoch,uid)){applySnapshot(mergeSnapshots(snapshotFromStorage(),written));sync.status('synced',`已同步 · ${new Intl.DateTimeFormat('zh-HK',{dateStyle:'short',timeStyle:'short'}).format(new Date())}`);}
       return true;
     }
-    catch(error){if(epoch!==generation)return false;pending=true;sync.status(navigator.onLine?'error':'offline',navigator.onLine?'同步失敗，請重試':'等待網絡連線');console.warn('JPY5 progress sync:',error);return false;}
+    catch(error){
+      if(!hasOwner(epoch,uid))return false;
+      pending=true;
+      if(offline())offlineStatus();
+      else sync.status('error','同步失敗，請重試');
+      console.warn('JPY5 progress sync:',error);
+      return false;
+    }
   }
-  window.JPY5Sync=sync;homeUi(sync);sync.status('pending','正在準備 Google 登入…');
-  window.addEventListener('online',()=>sync.flush());
-  window.addEventListener('storage',event=>{
-    if(event.key===ownerKey && window.location?.pathname.match(/chapter-\d+/)) window.location.reload();
-  });
-  const handleUser=async nextUser=>{
-    const epoch=++generation;unsubscribe?.();unsubscribe=null;
-    active=false;pending=false;user=nextUser;sync.user=user;
+  async function readProgress(epoch,uid){
     try{
-      const replaced = switchProgressOwner(user?.uid ?? null);
+      if(!hasOwner(epoch,uid))return false;
+      const local=snapshotFromStorage();
+      sync.status('syncing','正在讀取雲端進度…');
+      const ref=service.firestoreSdk.doc(service.db,'jpy5Users',uid);
+      const doc=await service.firestoreSdk.getDoc(ref);
+      if(!hasOwner(epoch,uid))return false;
+      if(doc.exists()&&doc.data().schemaVersion!==CLOUD_SCHEMA_VERSION)throw new Error('Unsupported progress schema');
+      const cloud=doc.exists()&&doc.data().progress&&typeof doc.data().progress==='object'?doc.data().progress:{};
+      const marker=localStorage.getItem(migrationKey(uid));
+      if(!marker){
+        localStorage.setItem(`jpy5-sync-backup-${uid}`,JSON.stringify({createdAt:new Date().toISOString(),local,cloud}));
+        localStorage.setItem(migrationKey(uid),'merged');
+      }
+      applySnapshot(mergeSnapshots(snapshotFromStorage(),cloud));
+      active=true;
+      pending=true;
+      const written=await sync.flush();
+      if(!hasOwner(epoch,uid))return false;
+      unsubscribe=service.firestoreSdk.onSnapshot(ref,snapshot=>{
+        if(!hasOwner(epoch,uid)||!snapshot.exists())return;
+        const data=snapshot.data();
+        if(data.schemaVersion!==CLOUD_SCHEMA_VERSION)return;
+        applySnapshot(mergeSnapshots(snapshotFromStorage(),data.progress||{}));
+      },error=>{
+        if(!hasOwner(epoch,uid))return;
+        if(offline())offlineStatus();
+        else sync.status('error','同步失敗，請重試');
+        console.warn('JPY5 progress sync:',error);
+      });
+      return written;
+    }catch(error){
+      if(!hasOwner(epoch,uid))return false;
+      if(offline())offlineStatus();
+      else sync.status('error','同步失敗，請重試');
+      console.warn('JPY5 progress sync:',error);
+      return false;
+    }
+  }
+
+  function loadProgress(){
+    if(!user || active)return true;
+    if(offline()){offlineStatus();return false;}
+    const epoch=generation;
+    if(loadingProgress?.epoch===epoch)return loadingProgress.promise;
+    const attempt={epoch};
+    attempt.promise=readProgress(epoch,user.uid).finally(()=>{
+      if(loadingProgress===attempt)loadingProgress=null;
+    });
+    loadingProgress=attempt;
+    return attempt.promise;
+  }
+
+  async function handleUser(nextUser){
+    authResolved=true;
+    ++generation;
+    unsubscribe?.();
+    unsubscribe=null;
+    active=false;
+    pending=false;
+    user=nextUser;
+    sync.user=user;
+    try{
+      const replaced=switchProgressOwner(user?.uid ?? null);
       // Lesson editors hold a copy of their progress in memory. Refresh them
       // after an owner change before they can persist the previous view.
-      if (replaced && window.location?.pathname.match(/chapter-\d+/)) {
+      if(replaced && window.location?.pathname.match(/chapter-\d+/)){
         window.location.reload();
         return;
       }
-      if(!user){
-        sync.status('guest','進度保存在此裝置');return;
-      }
-      const local=snapshotFromStorage();
-      sync.status('syncing','正在讀取雲端進度…');
-      const ref=service.firestoreSdk.doc(service.db,'jpy5Users',user.uid),doc=await service.firestoreSdk.getDoc(ref);
-      if(epoch!==generation||localStorage.getItem(ownerKey)!==`account:${user.uid}`)return;
-      if(doc.exists()&&doc.data().schemaVersion!==CLOUD_SCHEMA_VERSION)throw new Error('Unsupported progress schema');
-      const cloud=doc.exists()&&doc.data().progress&&typeof doc.data().progress==='object'?doc.data().progress:{};
-      const marker=localStorage.getItem(migrationKey(user.uid));
-      if(!marker){localStorage.setItem(`jpy5-sync-backup-${user.uid}`,JSON.stringify({createdAt:new Date().toISOString(),local,cloud}));localStorage.setItem(migrationKey(user.uid),'merged');}
-      applySnapshot(mergeSnapshots(snapshotFromStorage(),cloud));active=true;pending=true;await sync.flush();
-      if(epoch!==generation)return;
-      unsubscribe=service.firestoreSdk.onSnapshot(ref,snapshot=>{
-        if(epoch!==generation||localStorage.getItem(ownerKey)!==`account:${user?.uid}`||!snapshot.exists())return;
-        const data=snapshot.data();if(data.schemaVersion!==CLOUD_SCHEMA_VERSION)return;
-        applySnapshot(mergeSnapshots(snapshotFromStorage(),data.progress||{}));
-      },error=>{sync.status(navigator.onLine?'error':'offline',navigator.onLine?'同步失敗，請重試':'離線時仍可學習');console.warn('JPY5 progress sync:',error);});
-    }catch(error){sync.status('error','同步失敗，請重試');console.warn('JPY5 progress sync:',error);}
-  };
-  serviceFactory().then(result=>{
-    service=result;
-    // Subscribe only after `service` is assigned: Firebase can invoke this
-    // callback immediately for a persisted signed-in account.
-    service.authSdk.onAuthStateChanged(service.auth,handleUser);
-    sync.ready=true;sync.setLoginReady(true);sync.status('guest','進度保存在此裝置');
-  }).catch(error=>{sync.ready=false;sync.setLoginReady(false);sync.status('unavailable','Google 同步服務暫時不可用');console.warn('JPY5 progress sync:',error);});
+      if(user)return loadProgress();
+      if(offline())offlineStatus();
+      else sync.status('guest','進度保存在此裝置');
+    }catch(error){
+      sync.status('error','同步失敗，請重試');
+      console.warn('JPY5 progress sync:',error);
+    }
+  }
+
+  function bootstrapFailed(error){
+    service=null;
+    sync.ready=false;
+    sync.setLoginReady(false);
+    if(offline())offlineStatus();
+    else sync.status('unavailable','Google 同步服務暫時不可用');
+    console.warn('JPY5 progress sync:',error);
+    return false;
+  }
+
+  function ensureService(){
+    if(service)return true;
+    if(bootstrapping)return bootstrapping;
+    if(offline()){offlineStatus();return false;}
+    sync.status('pending','正在準備 Google 登入…');
+    try{
+      bootstrapping=serviceFactory().then(result=>{
+        service=result;
+        // Persisted auth may call back immediately. Its status takes priority.
+        service.authSdk.onAuthStateChanged(service.auth,handleUser);
+        sync.ready=true;
+        sync.setLoginReady(true);
+        return true;
+      }).catch(bootstrapFailed).finally(()=>{bootstrapping=null;});
+      return bootstrapping;
+    }catch(error){return bootstrapFailed(error);}
+  }
+
+  async function reconnect(){
+    const previousBootstrap=bootstrapping;
+    const previousRead=loadingProgress;
+    if(!await ensureService()){
+      // An online event can arrive just before the interrupted request rejects.
+      if(!previousBootstrap || !await ensureService())return false;
+    }
+    if(previousRead?.epoch===generation && !active){
+      const written=await previousRead.promise;
+      if(written || previousRead.epoch!==generation)return written;
+    }
+    if(statusState==='offline' && !offline()){
+      if(authResolved && !user)sync.status('guest','進度保存在此裝置');
+      else if(active && !pending && !inFlight)sync.status('synced','已連線，進度已同步');
+    }
+    return sync.flush();
+  }
+
+  window.JPY5Sync=sync;
+  homeUi(sync);
+  sync.setLoginReady(false);
+  window.addEventListener('online',reconnect);
+  window.addEventListener('offline',offlineStatus);
+  window.addEventListener('storage',event=>{
+    if(event.key===ownerKey && window.location?.pathname.match(/chapter-\d+/)) window.location.reload();
+  });
+  ensureService();
   return sync;
 }
 
 export function applySnapshot(progress,storage=localStorage){
   // Apply only supplied progress. Never clear unrelated/older learner records.
-  for(const [key,value] of Object.entries(progress||{}))if(syncableKey(key))storage.setItem(key,value);
+  let practiceChanged = false;
+  for (const [key,value] of Object.entries(progress||{})) {
+    if (!syncableKey(key) || storage.getItem(key) === value) continue;
+    storage.setItem(key,value);
+    practiceChanged ||= practiceFeedbackKey(key);
+  }
+  if (practiceChanged) notifyPractice('hy:progress');
 }

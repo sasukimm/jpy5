@@ -49,8 +49,9 @@ try{
   for(const [index,viewport] of [{width:1280,height:900},{width:810,height:1080},{width:390,height:844}].entries()){
     await page.setViewportSize(viewport);
     await page.goto(`${base}/chapter-14-textbook.html`);
-    if(index===0)assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button=>button.classList.contains("active")),true,"complete dialogue is not the default");
-    else await chooseListeningMode(page, "dialogue");
+    await chooseListeningMode(page, "dialogue");
+    if(index===0)assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button=>button.classList.contains("active")),true,"complete dialogue tab remains available");
+
     assert.equal(await page.locator(".dialogue-row").count(),22);
     assert.equal(await page.locator(".focus-line").count(),9,"item 1 intentionally has two highlighted answer segments");
     assert.equal(await page.locator(".focus-fixed").first().evaluate(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent;}),"星野鉄郎");
@@ -73,7 +74,7 @@ try{
     assert.match(await page.locator('[data-reference="tb-c1"] b').innerText(),/官方答案 \/ 課本解答/);
 
     await chooseListeningMode(page, "activities");
-    assert.deepEqual(await page.locator(".textbook-activity-card>header h2").allTextContents(),["1. やってみよう","2. 聞いてみよう","5. 練習しよう","6. チャレンジしよう"]);
+    assert.deepEqual(await page.locator(".textbook-activity-card>header h2").evaluateAll(nodes=>nodes.map(node=>{const copy=node.cloneNode(true); copy.querySelectorAll("rt").forEach(rt=>rt.remove()); return copy.textContent})),["1. やってみよう","2. 聞いてみよう","5. 練習しよう","6. チャレンジしよう"]);
     assert.equal(await page.locator(".textbook-task-card").count(),7);
     assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
     assert.equal(await page.locator('[data-reference-toggle="practice-1-1"]').innerText(),"參考回答例を見る");

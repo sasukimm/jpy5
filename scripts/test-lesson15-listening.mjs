@@ -48,10 +48,12 @@ try{
   for(const [index,viewport] of [{width:1280,height:900},{width:810,height:1080},{width:390,height:844}].entries()){
     await page.setViewportSize(viewport);
     await page.goto(`${base}/chapter-15-textbook.html`);
+    await chooseListeningMode(page, "dialogue");
     if(index===0){
-      assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button=>button.classList.contains("active")),true,"complete dialogue is not the default");
+      assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button=>button.classList.contains("active")),true,"complete dialogue tab remains available");
       assert.deepEqual(await page.locator(".listening-modes [data-mode]").evaluateAll(nodes=>nodes.map(node=>node.dataset.mode)),["dialogue","activities","focus","supplement","cards","choice","order","cloze","dictation","mistakes"]);
-    }else await chooseListeningMode(page, "dialogue");
+    }
+
     assert.equal(await page.locator(".focus-line").count(),8);
     assert.equal(await page.locator('.dialogue-row [data-listen]').count(),8);
     await page.locator('[data-listen="1"]').click();

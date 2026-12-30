@@ -8,19 +8,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const help=key=>window.JPY5ExerciseHelp.render(key);
   const memory=()=>window.JPY5ExerciseHelp.renderMemory({key:`reading-memory:${state.vocabIndex}`,kind:"詞語",direction:"normal",prompt:data.vocab[state.vocabIndex%data.vocab.length][0],source:{kind:"authored",label:"應用程式單字記憶練習（參考本課閱讀）"}});
   const save=()=>JPY5.write("reading",state);
-  const kanjiRun=/[\u3400-\u9fff々〆ヶ]/;
-  function segmentedRuby(word,reading){
-    const explicit=data.furiganaSegments?.[word];
-    if(explicit)return explicit.map(([base,kana])=>kana===undefined?esc(base):`<ruby>${esc(base)}<rt>${esc(kana)}</rt></ruby>`).join("");
-    if(!kanjiRun.test(word))return esc(word);
-    const parts=word.match(/[\u3400-\u9fff々〆ヶ]+|[^\u3400-\u9fff々〆ヶ]+/g)||[word];
-    if(parts.length===1)return `<ruby>${esc(word)}<rt>${esc(reading)}</rt></ruby>`;
-    let remaining=reading;
-    return parts.map((part,index)=>{if(!kanjiRun.test(part)){if(remaining.startsWith(part))remaining=remaining.slice(part.length);return esc(part)}const next=parts.slice(index+1).find(piece=>!kanjiRun.test(piece));const length=next?Math.max(0,remaining.indexOf(next)):remaining.length;const kana=remaining.slice(0,length);remaining=remaining.slice(length);return `<ruby>${esc(part)}<rt>${esc(kana)}</rt></ruby>`}).join("");
-  }
+  const segmentedRuby = (word, reading) => window.JPY5ReadingRuby.render(word, reading, data.furiganaSegments?.[word], esc);
   function ruby(text){
     if(!state.furigana)return esc(text);
-    const readings=new Map(Object.entries(data.furigana));
+    const readings=new Map(Object.entries({ ...data.furigana, ...window.JPY5ReadingRuby.calendar }));
     const words=[...readings.keys()].sort((a,b)=>b.length-a.length);
     const pattern=new RegExp(words.map(word=>word.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|"),"g");
     let out="",last=0;
@@ -38,7 +29,14 @@ document.addEventListener("DOMContentLoaded", () => {
     return `<article class="ch14-textbook-task"><span>${esc(item.number)}）</span><p>${lines(item.prompt)}</p>${help("reading-textbook:"+item.id)}${promptList(item)}${calendars}<label for="draft-${item.id}">自己的答案／準備筆記（不會自動評分）</label><textarea id="draft-${item.id}" rows="${rows}" data-textbook-draft="${item.id}" lang="ja">${draftValue(item.id)}</textarea>${modelAnswer(item)}</article>`;
   }
   function sectionHeader(section){return `<header><span>${esc(section.label)}</span><h2>${section.number}. ${ruby(section.title)}</h2></header>`}
-  function tableCell(cell){if(typeof cell==="string")return lines(cell);return `${cell.before?lines(cell.before):""}<input class="ch17-table-input" data-textbook-draft="${cell.blank}" value="${draftValue(cell.blank)}" aria-label="${esc(cell.blank)}">${cell.after?lines(cell.after):""}`}
+  function tableCell(cell) {
+    if (typeof cell === "string") return lines(cell);
+    // Here the blank stands for the first part of a compound ending in 暦.
+    // In the passage and questions, standalone 暦 still reads こよみ.
+    const compoundEnding = state.furigana && cell.blank === "calendar-1" && cell.after === "）暦";
+    const after = compoundEnding ? `）${window.JPY5ReadingRuby.render("暦", "れき", undefined, esc)}` : lines(cell.after || "");
+    return `${lines(cell.before || "")}<input class="ch17-table-input" data-textbook-draft="${cell.blank}" value="${draftValue(cell.blank)}" aria-label="${esc(cell.blank)}">${after}`;
+  }
   function reasonLine(item){let html=lines(item.before||"");for(const suffix of ["","2","3","4"]){const blank=item[`blank${suffix}`];if(!blank)continue;html+=`<input class="ch15-inline-input" data-textbook-draft="${blank}" value="${draftValue(blank)}" aria-label="${esc(blank)}">${lines(item[`after${suffix}`]||"")}`}return html}
   const officialToggle=id=>`<button class="secondary-button" type="button" data-official-toggle="${id}">答案を見る / 顯示答案</button>`;
   function questionCards(){
@@ -51,7 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const challengeBody=`<article class="ch14-textbook-task"><span>作文</span><p>${lines(challenge.prompt)}</p>${help("reading-textbook:challenge")}<div class="ch14-writing-guide"><b>${ruby("文章の流れ：")}</b>${challenge.flow.map(step=>`<span>${ruby(step)}</span>`).join("")}</div><label for="draft-challenge">自己的文章（不會自動評分）</label><textarea id="draft-challenge" rows="15" data-textbook-draft="challenge-writing" data-character-count lang="ja">${draftValue("challenge-writing")}</textarea><small class="ch14-character-count">現在：<span>${[...(state.textbookDrafts["challenge-writing"]||"")].length}</span> 字（課本目安：約400字）</small>${modelAnswer({id:"challenge-model",model:challenge.model,modelNote:challenge.modelNote})}</article>`;
     return shell("課本『読む・書く』原題","依課本順序完成 1・3・4・5；官方答案與非官方參考回答例均預設隱藏。",`<div class="ch14-textbook-sections"><section class="ch14-textbook-section">${sectionHeader(think)}<div class="ch14-section-body">${think.items.map(item=>openTask(item,8)).join("")}</div></section><section class="ch14-textbook-section">${sectionHeader(confirm)}<div class="ch14-section-body">${confirmQuestions}${calendarTable}${reasonExercise}</div></section><section class="ch14-textbook-section">${sectionHeader(discuss)}<div class="ch14-section-body">${discuss.items.map(item=>openTask(item,9)).join("")}</div></section><section class="ch14-textbook-section">${sectionHeader(challenge)}<div class="ch14-section-body">${challengeBody}</div></section></div>`);
   }
-  function findAnswers(){const task=data.find[findIndex%data.find.length];return shell("原文找答案",`問題 ${findIndex+1}/${data.find.length} · 點選包含答案的段落。`,`<article class="find-prompt"><h3>${esc(task.q)}</h3><p>${esc(task.hint)}</p>${help("reading-find:"+(findIndex+1))}</article><div class="find-passages">${data.paragraphs.map(p=>`<button data-find="${p.id}"><span>段落 0${p.id}</span>${ruby(p.jp)}</button>`).join("")}</div><p class="find-feedback"></p><button class="primary-button find-next" hidden>下一題 →</button>`)}
+  function findAnswers(){const task=data.find[findIndex%data.find.length];return shell("原文找答案",`問題 ${findIndex+1}/${data.find.length} · 點選包含答案的段落。`,`<article class="find-prompt"><h3>${esc(task.q)}</h3>${task.hint?`<div class="exercise-question-guidance"><details class="exercise-question-help" data-find-hint><summary>查看提示</summary><div><p>${esc(task.hint)}</p></div></details></div>`:""}${help("reading-find:"+(findIndex+1))}</article><div class="find-passages">${data.paragraphs.map(p=>`<button data-find="${p.id}"><span>段落 0${p.id}</span>${ruby(p.jp)}</button>`).join("")}</div><p class="find-feedback"></p><button class="primary-button find-next" hidden>下一題 →</button>`)}
   function vocab(){const [jp,zh]=data.vocab[state.vocabIndex%data.vocab.length];return shell("單字練習","點卡翻面；鍵盤可用 Space、←、→。",`<button class="reading-vocab-card ${state.vocabFlipped?'flipped':''}" id="reading-vocab-card"><span>${state.vocabIndex+1} / ${data.vocab.length}</span><strong>${ruby(jp)}</strong>${state.vocabFlipped?`<b class="reading-card-answer">${esc(zh)}</b><small>點擊或按 Space 返回題目</small>`:`<small>點擊查看中文意思</small>`}</button>${memory()}<div class="card-actions"><button data-vocab-nav="prev">← 上一個</button><button data-vocab-star>${state.wrong.includes(`v${state.vocabIndex}`)?"★ 重溫中":"☆ 加入重溫"}</button><button data-vocab-nav="next">下一個 →</button></div><div class="vocab-overview">${data.vocab.map((v,i)=>`<button data-vocab-jump="${i}" class="${i===state.vocabIndex?'active':''}">${ruby(v[0])}</button>`).join("")}</div>`)}
   const readingExam = window.JPY5ReadingExam({
     state, questions: data.questions, save, render,

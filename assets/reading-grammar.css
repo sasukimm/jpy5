@@ -3,6 +3,7 @@
   --reading-grammar-alternate: #942b3d;
   --reading-grammar-underline-ink: 72%;
   --reading-grammar-border: #779cc7;
+  --reading-grammar-range-tint: 7%;
 }
 
 html[data-theme="dark"] :is(.focus-reader, .book-listening-page) {
@@ -10,6 +11,7 @@ html[data-theme="dark"] :is(.focus-reader, .book-listening-page) {
   --reading-grammar-alternate: #7de0c0;
   --reading-grammar-underline-ink: 44%;
   --reading-grammar-border: #a7c2e8;
+  --reading-grammar-range-tint: 22%;
 }
 
 .reading-grammar-hit {
@@ -25,7 +27,7 @@ html[data-theme="dark"] :is(.focus-reader, .book-listening-page) {
 
 .reading-grammar-hit-alternate { --grammar-hit-ink: var(--reading-grammar-alternate); }
 html:not([data-theme="dark"]) .reading-grammar-hit-alternate { text-decoration-style: dotted; }
-:is(.reader-article-heading, .reader-workspace .translation-original, .dialogue-row) .reading-grammar-hit rt { color: inherit; }
+:where(.book-listening-page) :is(.reader-article-heading, .reader-workspace .translation-original, .dialogue-row) .reading-grammar-hit rt { color: inherit; }
 
 :is(.focus-reader, .book-listening-page) .reading-grammar-hit:focus-visible {
   background: var(--reader-tint);
@@ -107,7 +109,7 @@ html:not([data-theme="dark"]) .reading-grammar-hit-alternate { text-decoration-s
   line-height: 1.55;
 }
 
-.reading-grammar-note, .reading-grammar-usage {
+.reading-grammar-excerpt, .reading-grammar-note, .reading-grammar-usage {
   font-size: .86rem;
   line-height: 1.65;
 }
@@ -224,4 +226,98 @@ html:not([data-theme="dark"]) .reading-grammar-hit-alternate { text-decoration-s
     min-height: 44px;
     padding-inline: clamp(5px, 2vw, 11px);
   }
+}
+.reading-grammar-has-header[open] { grid-template-rows: auto minmax(0, 1fr); }
+.reading-grammar-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 5px 2px 13px;
+  border-bottom: 1px solid var(--reader-line);
+  background: var(--reader-white);
+}
+.reading-grammar-header h2 {
+  margin: 0;
+  font: 700 1.04rem/1.35 var(--reader-japanese);
+  overflow-wrap: anywhere;
+}
+.reading-grammar-header [data-grammar-close] { float: none; margin: 0; }
+.reading-grammar-has-header .reading-grammar-body { padding-top: 10px; }
+.reading-grammar-has-header .reading-grammar-analysis .reading-grammar-badge { max-width: 100%; }
+.reading-grammar-other {
+  margin-top: 10px;
+  border-top: 1px solid var(--reader-line);
+}
+.reading-grammar-other > summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--reader-nav);
+  font-size: .86rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+#reading-stage [data-grammar-mark] {
+  color: inherit;
+  text-decoration: underline dotted 1px color-mix(in srgb, currentColor 48%, transparent);
+  text-underline-offset: .24em;
+}
+
+#reading-stage [data-grammar-mark][data-grammar-current] {
+  text-decoration-style: solid;
+  text-decoration-color: var(--reading-grammar-blue);
+}
+
+#reading-stage [data-grammar-range-open] {
+  background-color: color-mix(in srgb, var(--reading-grammar-blue) var(--reading-grammar-range-tint), var(--reader-white));
+  text-decoration-style: solid;
+  text-decoration-color: var(--reading-grammar-blue);
+}
+
+#reading-stage .reading-grammar-hit[data-grammar-open] { box-shadow: none; }
+
+.reader-grammar-scope {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: center;
+  gap: 5px;
+}
+
+.reader-grammar-scope[hidden] { display: none; }
+
+.reader-grammar-scope button {
+  min-height: 44px;
+  padding-inline: 14px;
+}
+
+.reading-grammar-show-range {
+  min-height: 44px;
+  margin-block-start: 3px;
+  padding: 2px 9px;
+  border: 1px solid var(--reader-line);
+  border-radius: 8px;
+  background: var(--reader-white);
+  color: var(--reader-nav);
+  font: 700 .78rem/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.reading-grammar-show-range[aria-pressed="true"] {
+  border-color: var(--reading-grammar-blue);
+  background: var(--reader-tint);
+}
+
+@media (hover: hover) {
+  #reading-stage .reading-grammar-hit:hover:not([data-grammar-range-open]) {
+    background-color: color-mix(in srgb, var(--reading-grammar-blue) 10%, transparent);
+  }
+}
+
+.reader-grammar-mode-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--book-muted);
+  font-size: .8rem;
+  line-height: 1.4;
 }

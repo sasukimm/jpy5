@@ -1291,6 +1291,49 @@ window.JPY5GrammarRuby = (() => {
 ];
   const map = new Map([...entries, ...(window.JPY5_GRAMMAR_RUBY_EXTRA || [])]);
   const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character]);
+  const han = /[\p{Script=Han}々〆]/u;
+  const digit = /[0-9０-９]/u;
+  // Readings belong to words. A dictionary hit inside an unlisted kanji
+  // compound can have a different pronunciation from the standalone entry.
+  function createReadingRenderer(readings, { separatedWords = [], escaped = false, fallback } = {}) {
+    const entries = Object.keys(readings).filter(Boolean).sort((a,b) => b.length - a.length);
+    const pattern = entries.length
+      ? new RegExp(entries.map(word => word.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&")).join("|"), "gu")
+      : null;
+    const verified = new Set(separatedWords);
+    const plain = fallback ?? (escaped ? text => text : escape);
+    function hasVerifiedBoundary(text, index) {
+      let from = index;
+      let to = index;
+      while (han.test(text[from - 1] || "")) from--;
+      while (han.test(text[to] || "")) to++;
+      return verified.has(text.slice(from, to));
+    }
+    return value => {
+      const text = String(value ?? "");
+      if (!pattern) return plain(text);
+      let result = "";
+      let offset = 0;
+      for (const match of text.matchAll(pattern)) {
+        const [word] = match;
+        const start = match.index;
+        const end = start + word.length;
+        const first = word[0];
+        const last = word.at(-1);
+        const before = text[start - 1] || "";
+        const after = text[end] || "";
+        if (digit.test(first) && digit.test(before)) continue;
+        if (han.test(first) && han.test(before) && !hasVerifiedBoundary(text, start)) continue;
+        if (han.test(last) && han.test(after) && !hasVerifiedBoundary(text, end)) continue;
+        const entry = readings[word];
+        const reading = typeof entry === "function" ? entry(text, start) : entry;
+        if (!reading) continue;
+        result += plain(text.slice(offset, start)) + "<ruby>" + escape(word) + "<rt>" + escape(reading) + "</rt></ruby>";
+        offset = end;
+      }
+      return result + plain(text.slice(offset));
+    };
+  }
   const render = value => map.get(String(value ?? "")) || escape(value);
   const renderTitleInText = (value, title) => { const safeText=escape(value),safeTitle=escape(title); return safeTitle?safeText.replace(safeTitle,render(title)):safeText; };
   const renderPrompt = (value, title) => map.get(String(value ?? "")) || renderTitleInText(value, title);
@@ -1309,10 +1352,7 @@ window.JPY5GrammarRuby = (() => {
     tatokoro:[["たところ"]], anmari:[["あんまりにも","あんまり","あまりに"]], tokorodatta:[["ところでした","ところだった"]], nikagitte:[["に限って"]]
   };
   const visibleText = html => html.replace(/<rt>.*?<\/rt>/g, "").replace(/<[^>]+>/g, "");
-  function highlightOnce(html, target) {
-    const plain = visibleText(html), start = plain.indexOf(target);
-    if (start < 0) return html;
-    const end = start + target.length;
+  function highlightRange(html, start, end) {
     let position = 0;
     return html.split(/(<rt>.*?<\/rt>|<[^>]+>)/g).map(part => {
       if (!part || part.startsWith("<")) return part;
@@ -1323,6 +1363,10 @@ window.JPY5GrammarRuby = (() => {
       return part.slice(0,a)+'<mark class="grammar-target">'+part.slice(a,b)+'</mark>'+part.slice(b);
     }).join("");
   }
+  function highlightOnce(html, target) {
+    const start = visibleText(html).indexOf(target);
+    return start < 0 ? html : highlightRange(html, start, start + target.length);
+  }
   function targetsFor(value, patternId) {
     if(patternId==="tatoe") return ["たとえ", value.includes("知っていたとしても")?"としても":value.includes("子どもでも")?"でも":"ても"];
     if(patternId==="tsumari") return ["つまり",value.includes("ってこと")?"ってこと":"ということ"];
@@ -1330,7 +1374,21 @@ window.JPY5GrammarRuby = (() => {
     const groups=rules[patternId]||[];
     return groups.map(group=>group.find(target=>value.includes(target))).filter(Boolean);
   }
-  const renderExample = (value, patternId) => targetsFor(String(value ?? ""),patternId).reduce(highlightOnce,render(value));
+  const renderExample = (value, patternId, renderText = render) => targetsFor(String(value ?? ""),patternId).reduce(highlightOnce,renderText(value));
+  function renderNotesExample(value, patternId) {
+    const html = window.JPY5GrammarRuby.renderExample(value, patternId);
+    if (patternId !== "dakejanaku") return html;
+    const plain = visibleText(html);
+    const opener = /だけ(?:じゃ|で)なく/.exec(plain);
+    if (!opener) return html;
+    const from = opener.index + opener[0].length;
+    const clause = plain.slice(from).split(/[。！？]/u, 1)[0];
+    // Only mark an unambiguous additive も after a noun, before the next phrase.
+    const particles = [...clause.matchAll(/[\p{Script=Han}々\p{Script=Katakana}ー]も(?=[\p{Script=Han}々、]|$)/gu)];
+    if (particles.length !== 1) return html;
+    const particle = from + particles[0].index + particles[0][0].length - 1;
+    return highlightRange(html, particle, particle + 1);
+  }
   function renderFragment(text,source) {
     const direct=window.JPY5GrammarRuby.render(text);
     if(direct.includes('<ruby>'))return direct;
@@ -1343,7 +1401,7 @@ window.JPY5GrammarRuby = (() => {
     const words=[...terms.keys()].sort((a,b)=>b.length-a.length).map(word=>word.replace(/[.*+?^\${}()|[\]\\]/g,'\\$&'));
     return direct.replace(new RegExp(words.join('|'),'g'),word=>terms.get(word));
   }
-  return { render, renderTitleInText, renderPrompt, renderExample, renderFragment, escape };
+  return { render, renderTitleInText, renderPrompt, renderExample, renderNotesExample, renderFragment, escape, createReadingRenderer, highlightOnce };
 })();
 
 // Quiz instructions and grammar notation use Traditional Chinese. Only authored
@@ -1387,6 +1445,7 @@ window.JPY5GrammarText = (() => {
   }
   function prompt(question,title='') {
     const value=question.prompt;
+    if(question.assessment)return chinese(value)+(question.assessmentLine?'<br><span lang="ja">'+chinese(question.assessmentLine)+'</span>':'');
     if(japanesePrompts.has(question.id)||isArchivedJapanese(question))return japanese(value);
     const parts=[...(promptExcerpts[question.id]||[])];
     if(japaneseQuotes.has(question.id)) {
@@ -1413,6 +1472,7 @@ window.JPY5GrammarText = (() => {
   }
   function choiceType(q,i) {
     if(i===undefined)return 'zh-Hant';
+    if(q.assessment)return 'ja';
     if(q.legacyOptions && q.kind==='meaning' && i!==q.answer && q.options[i]===q.legacyOptions[i])return 'ja';
     if(chineseKinds.has(q.kind)||chineseChoices.has(q.id))return 'zh-Hant';
     if(q.kind==='contrast' && (q.id==='yone-contrast'||q.id.endsWith('-app-4')&&q.id!=='nikurabete-app-4'))return 'zh-Hant';
@@ -1423,11 +1483,12 @@ window.JPY5GrammarText = (() => {
     return 'ja';
   }
   function choiceLanguage(q,i) { return choiceType(q,i)==='ja'?'ja':'zh-Hant'; }
-  function choice(q,i) {
+  function choice(q,i,{readings=false}={}) {
     if(i===undefined)return '未作答';
     const type=choiceType(q,i),value=q.options[i];
+    if(q.assessment&&!readings)return chinese(value);
     return type==='formula'?formation(value):type==='ja'?window.JPY5GrammarRuby.render(value):chinese(value);
   }
-  function answer(q,i) { return '<span lang="'+choiceLanguage(q,i)+'">'+choice(q,i)+'</span>'; }
+  function answer(q,i) { return '<span lang="'+choiceLanguage(q,i)+'">'+choice(q,i,{readings:true})+'</span>'; }
   return {prompt,formation,choiceLanguage,choice,answer};
 })();

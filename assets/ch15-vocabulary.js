@@ -6,11 +6,17 @@ const defaults = { section:"all", direction:"normal", random:false, filter:"all"
 let state = { ...defaults, ...JPY5.read("vocabulary.cards.v2", {}) };
 state.orders ||= {}; state.results ||= {}; state.starred ||= [];
 let flipped = false;
+const practiceWrong = new URLSearchParams(location.search).get("practice") === "wrong";
+let wrongReview;
+const recall = window.JPY5VocabularyRecall.attach(15, vocabulary, { practiceWrong });
 
 const $ = selector => document.querySelector(selector);
 const byId = id => vocabulary.find(item => item.id === id);
 const pronunciation = window.JPY5Pronunciation;
-const save = () => JPY5.write("vocabulary.cards.v2", state);
+const save = () => {
+  if (practiceWrong) wrongReview?.rememberPosition();
+  else JPY5.write("vocabulary.cards.v2", state);
+};
 const sectionItems = () => state.section === "all" ? vocabulary : vocabulary.filter(item => item.section === state.section);
 const orderKey = () => `${state.section}-${state.random ? "random" : "normal"}`;
 
@@ -23,6 +29,7 @@ function orderedItems() {
 }
 
 function activeItems() {
+  if (wrongReview) return wrongReview.items();
   const ordered = orderedItems();
   if (state.filter === "all") return ordered;
   if (state.filter === "starred") return ordered.filter(item => state.starred.includes(item.id));
@@ -42,22 +49,19 @@ const sectionLabel = item => sections[item.section]?.label || "第 15 課";
 function scriptLabel(item) { if (item.original) return "英文／外語原寫"; return item.written !== item.kana ? "漢字表記" : "日文表記"; }
 
 function updateStats() {
-  const right = Object.values(state.results).filter(value => value === "right").length;
-  const wrong = Object.values(state.results).filter(value => value === "wrong").length;
-  const total = right + wrong;
-  $("#vocab-progress").textContent = `已完成 ${total} / ${vocabulary.length}｜正確率 ${total ? Math.round(right / total * 100) : 0}%`;
+  const { right, wrong } = recall.counts(state.results, state.firstRatings);
   $("#vocab-right-count").textContent = right;
   $("#vocab-wrong-count").textContent = wrong;
   $("#vocab-star-count").textContent = state.starred.length;
 }
 
 function renderList() {
-  const query = $("#vocab-search").value.trim().toLowerCase(), selectedSection = $("#list-section").value;
-  const matches = vocabulary.filter(item => {
-    const inSection = selectedSection === "all" || item.section === selectedSection;
-    return inSection && [item.kana,item.written,item.original,item.meaning,item.type,item.note,sectionLabel(item),teacher?.vocabulary[item.id]?.title||"",teacher?.vocabulary[item.id]?.text||"",decemberTeacher?.vocabulary[item.id]?.title||"",decemberTeacher?.vocabulary[item.id]?.text||"",decemberNotes.vocabulary[item.id]?.title||"",decemberNotes.vocabulary[item.id]?.text||""].some(value => value.toLowerCase().includes(query));
+  const search = recall.search(item => [item.kana, item.written, item.original, item.meaning, item.type, item.note, sectionLabel(item)], item => {
+    return [teacher?.vocabulary[item.id], decemberTeacher?.vocabulary[item.id], decemberNotes.vocabulary[item.id]];
   });
-  $("#vocab-list").innerHTML = matches.map(item => `<article class="vocab-row" id="vocab-${item.id}"><span>${item.id}</span><div><b lang="ja">${item.original || item.written}</b><small>${item.kana}${item.original ? ` · ${item.written}` : ""}</small></div>${pronunciation.button(item, "vocab-row-speak", `data-vocab-speak="${item.id}"`)}<p>${item.meaning}${item.note ? `<small>${item.note}</small>` : ""}</p><em>${item.type}<small>${sectionLabel(item)}</small></em>${teacher?.block(teacher.vocabulary[item.id])||""}${decemberTeacher?.block(decemberTeacher.vocabulary[item.id])||""}${decemberNotes.block(decemberNotes.vocabulary[item.id])}</article>`).join("");
+  const { matches } = search;
+  $("#vocab-list").innerHTML = matches.map(item => `<article class="vocab-row" id="vocab-${item.id}"><span>${item.id}</span><div><b lang="ja">${item.original || item.written}</b><small>${item.kana}${item.original ? ` · ${item.written}` : ""}</small></div>${pronunciation.button(item, "vocab-row-speak", `data-vocab-speak="${item.id}"`)}<p>${item.meaning}${item.note ? `<small>${item.note}</small>` : ""}</p><em>${item.type}<small>${sectionLabel(item)}</small></em>${recall.noteMatch(item, search)}${teacher?.block(teacher.vocabulary[item.id])||""}${decemberTeacher?.block(decemberTeacher.vocabulary[item.id])||""}${decemberNotes.block(decemberNotes.vocabulary[item.id])}</article>`).join("");
+  recall.showSearchRecovery(search);
   $("#vocab-count").textContent = `顯示 ${matches.length} / ${vocabulary.length}`;
 }
 
@@ -91,13 +95,8 @@ function renderCard() {
   updateStats();
   const card = $("#vocab-card"); card.disabled = !item;
   const showAnswer = Boolean(item && flipped);
+  recall.prepare(item, state.direction, showAnswer);
   card.setAttribute("aria-expanded", String(showAnswer));
-  card.setAttribute("aria-describedby", `vocab-card-number ${showAnswer ? "vocab-card-back" : "vocab-card-front"} vocab-flip-hint`);
-  const hint = $("#vocab-flip-hint");
-  if (hint) {
-    hint.hidden = !item;
-    hint.textContent = showAnswer ? "點擊或按 Space 返回題目" : "點擊或按 Space 翻面";
-  }
   $("#vocab-card-speaker").innerHTML = item ? pronunciation.button(item, "vocab-card-speak") : "";
   $("#vocab-card-number").textContent = item ? `${sectionLabel(item)} · ${state.index + 1} / ${deck.length}` : "沒有卡片";
   if (!item) {
@@ -109,8 +108,8 @@ function renderCard() {
   }
   window.JPY5ExerciseHelp?.mountAfter($(".vocab-card-column [data-card-settings]") || card,window.JPY5ExerciseHelp.renderMemory({key:`vocabulary:${item.id}`,kind:"詞彙表記",direction:state.direction,prompt:frontText(item),source:item.source?{kind:"authored",url:item.source.url,pdfPages:item.source.page?[item.source.page]:[],printedPages:item.source.printedPage?[item.source.printedPage]:[]}:undefined}));
   $("#vocab-card-front").hidden = flipped; $("#vocab-card-back").hidden = !flipped;
-  $("#vocab-card-front").innerHTML = `<p>${frontLabel()}</p><h2 lang="ja">${frontText(item)}</h2>`;
-  $("#vocab-card-back").innerHTML = flipped ? `<h2 class="card-retained-prompt" lang="ja">${frontText(item)}</h2><h2 class="card-revealed-answer" lang="ja">${backTitle(item)}</h2>${item.original ? `<span class="vocab-writing">日文表記 · ${item.written}</span>` : ""}<strong>${item.meaning}</strong><span>${item.type}${item.note ? ` · ${item.note}` : ""}</span>` : "";
+  $("#vocab-card-front").innerHTML = `<p>${frontLabel()}</p><h2 lang="ja">${recall.word(frontText(item))}</h2>${recall.front(item, state.direction)}`;
+  $("#vocab-card-back").innerHTML = flipped ? `<h2 class="card-retained-prompt" lang="ja">${recall.word(frontText(item))}</h2><h2 class="card-revealed-answer" lang="ja">${recall.word(backTitle(item))}</h2>${item.original ? `<span class="vocab-writing">日文表記 · ${item.written}</span>` : ""}<strong>${item.meaning}</strong><span>${item.type}${item.note ? ` · ${item.note}` : ""}</span>` : "";
   setVocabularyStar(state.starred.includes(item.id)); save();
 }
 
@@ -118,9 +117,28 @@ function resetPosition() { state.index = 0; flipped = false; }
 function move(step) { const deck=activeItems(); if(!deck.length)return; state.index=(state.index+step+deck.length)%deck.length; flipped=false; renderCard(); }
 function mark(value) {
   const item=current(); if(!item)return;
-  state.results[item.id]=value; save();
-  if (!activeItems().length) { resetPosition(); renderCard(); }
-  else move(1);
+  if (wrongReview) {
+    wrongReview.mark(item, value);
+    if (current()?.id !== item.id) recall.focusCard();
+    return;
+  }
+  const previousFlip = flipped;
+  const previousDirection = state.direction;
+  recall.mark({
+    item, value, state, save,
+    advance() {
+      if (!activeItems().length) { resetPosition(); renderCard(); }
+      else move(1);
+    },
+    restore() {
+      const index = activeItems().findIndex(word => word.id === item.id);
+      if (index >= 0) {
+        state.index = index;
+        flipped = previousDirection === state.direction && previousFlip;
+      }
+      renderCard();
+    },
+  });
 }
 
 $("#vocab-search").addEventListener("input", renderList);
@@ -133,10 +151,10 @@ $("#vocab-card").onclick = () => { if(current()){flipped=!flipped;renderCard();}
 JPY5.bindSwipe($("#vocab-card"), {next:()=>move(1), previous:()=>move(-1)});
 $("#vocab-prev").onclick = () => move(-1); $("#vocab-next").onclick = () => move(1);
 $("#vocab-right").onclick = () => mark("right"); $("#vocab-wrong").onclick = () => mark("wrong");
-$("#vocab-star").onclick = () => { const item=current(); if(!item)return; state.starred=state.starred.includes(item.id)?state.starred.filter(id=>id!==item.id):[...state.starred,item.id]; renderCard(); };
+$("#vocab-star").onclick = () => { const item=current(); if(!item)return; if(wrongReview){wrongReview.star(item);return;} state.starred=state.starred.includes(item.id)?state.starred.filter(id=>id!==item.id):[...state.starred,item.id]; renderCard(); };
 $("#vocab-shuffle").onclick = () => { state.random=!state.random; resetPosition(); renderCard(); };
 $("#vocab-jump").onchange = event => { state.index=Math.max(0,Number(event.target.value)-1); flipped=false; renderCard(); };
-$("#reset-vocabulary").onclick = () => { if(confirm("清除全部 146 詞的記憶卡進度、答題標記和收藏？")){state=structuredClone(defaults);renderCard();} };
+$("#reset-vocabulary").onclick = () => { if(confirm("清除全部 146 詞的記憶卡進度、答題標記和收藏？")){recall.clearFeedback();state=structuredClone(defaults);renderCard();} };
 document.querySelectorAll("[data-vocab-section]").forEach(button => button.onclick=()=>{state.section=button.dataset.vocabSection;state.filter="all";resetPosition();renderCard();});
 document.querySelectorAll("[data-vocab-direction]").forEach(button => button.onclick=()=>{state.direction=button.dataset.vocabDirection;flipped=false;renderCard();});
 document.querySelectorAll("[data-vocab-filter]").forEach(button => button.onclick=()=>{state.filter=button.dataset.vocabFilter;resetPosition();renderCard();});
@@ -153,3 +171,10 @@ document.addEventListener("keydown", event => {
   }
 });
 renderList(); renderCard();
+if (practiceWrong) {
+  window.JPY5AttachWrongVocabulary = attach => {
+    state = { ...state, section: "all", filter: "wrong", random: false, index: 0 };
+    wrongReview = attach({ vocabulary, state, render: ({ resetFlip = false } = {}) => { if (resetFlip) flipped = false; renderCard(); } });
+    renderCard();
+  };
+}
