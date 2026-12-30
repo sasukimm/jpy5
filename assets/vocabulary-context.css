@@ -1,0 +1,100 @@
+.hy-vocab-context {
+  width: min(35rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--hy-line);
+  border-radius: 14px;
+  background: var(--hy-surface);
+  color: var(--hy-ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.hy-vocab-context::backdrop { background: rgb(20 47 70 / 62%); }
+.hy-vocab-context > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid var(--hy-line);
+  background: var(--hy-surface);
+}
+.hy-vocab-context h2, .hy-vocab-context h3 { margin: 0; font-size: 1.2rem; }
+.hy-vocab-context header p, .hy-vctx-step, .hy-vctx-reading {
+  margin: 0.2rem 0 0;
+  color: var(--hy-muted);
+  font-size: 0.83rem;
+}
+.hy-vocab-context header button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--hy-line);
+  border-radius: 8px;
+  background: var(--hy-paper);
+  color: var(--hy-ink);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+.hy-vctx-body {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.9rem 1rem 1rem;
+}
+.hy-vctx-body p { margin: 0; }
+.hy-vctx-instruction { color: var(--hy-muted); font-size: .9rem; }
+.hy-vctx-jp {
+  padding: 0.65rem 0.7rem;
+  border-radius: 8px;
+  background: var(--hy-paper);
+  font: 500 clamp(1.06rem, 4.5vw, 1.38rem)/1.7 var(--hy-serif);
+  line-break: strict;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 5rem;
+}
+.hy-vctx-jp mark { color: var(--hy-teal); background: transparent; font-weight: 700; }
+.hy-vctx-blank { white-space: nowrap; }
+.hy-vctx-input { display: grid; gap: 0.25rem; font-size: 0.9rem; }
+.hy-vctx-input input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--hy-line);
+  border-radius: 6px;
+  color: var(--hy-ink);
+  background: var(--hy-surface);
+  font: inherit;
+  font-size: 1rem;
+}
+.hy-vctx-hint { font-size: .86rem; color: var(--hy-muted); }
+.hy-vctx-hint summary { min-height: 32px; cursor: pointer; }
+.hy-vctx-hint p { padding: 0.3rem 0.6rem; }
+.hy-vctx-comparison { padding-block: 0.45rem; font-size: .9rem; line-height: 1.65; }
+.hy-vocab-context [hidden] { display: none; }
+.hy-vctx-reference { padding-bottom: 0.25rem; font-size: .83rem; color: var(--hy-teal); font-weight: 650; }
+.hy-vctx-recalled { overflow-wrap: anywhere; }
+.hy-vctx-answer-actions {
+  position: sticky;
+  bottom: 0;
+  padding-block: 0.3rem;
+  background: var(--hy-surface);
+}
+.hy-vctx-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.hy-vctx-actions button { min-height: 44px; }
+.hy-vctx-warning { color: var(--hy-accent); font-size: .85rem; }
+.hy-vctx-warning:empty { display: none; }
+[data-vocab-context-settings] { margin-inline-end: 0.5rem; }
+@media (max-width: 340px) {
+  .book-secondary-nav:has([data-vocab-context-start]) button { font-size: .82rem; }
+}
+
+.book-vocabulary .vocab-card-column[data-vocab-context-direct] { visibility: hidden; }
+.hy-vctx-hint summary { min-height: 44px; }
+.hy-vctx-answer-actions [data-vctx-action="retry"] { font-size: .86rem; }

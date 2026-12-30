@@ -1,15 +1,28 @@
 const { patterns } = window.JPY5_DATA;
 const ruby = window.JPY5GrammarRuby.render;
-const renderExample = window.JPY5GrammarRuby.renderExample;
+const renderExample = window.JPY5GrammarRuby.renderNotesExample ?? window.JPY5GrammarRuby.renderExample;
 const extras = window.JPY5_GRAMMAR_EXTRA || [];
+const grammarStudy = window.JPY5GrammarStudy;
 let returnFocus = null;
 let savedScrollY = 0;
+const patternPractice = window.JPY5PatternPractice;
+const notesSearchSelector = ".hy-grammar-search input[type=search]";
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 const extraFor = id => extras.find(extra => extra.grammarIds.includes(id));
 function noteCard(pattern, index) {
   const hasExtra = Boolean(extraFor(pattern.id));
-  return `<article class="grammar-card note-card"><div class="card-topline"><span>${pattern.group}</span><span>${String(index + 1).padStart(2,"0")}</span></div><h3 lang="ja">${ruby(pattern.title)}</h3><p class="meaning">${pattern.meaning}</p><div class="formation" lang="zh-Hant">${window.JPY5GrammarText.formation(pattern.formation)}</div><p class="usage-note">${pattern.note}</p><p class="contrast-note"><b>辨析</b>${pattern.contrast}</p>${pattern.exampleLabel?`<p class="kicker">${escapeHtml(pattern.exampleLabel)}</p>`:""}<div class="examples-list">${pattern.examples.map(([jp, zh]) => `<p class="example"><span class="example-jp" lang="ja">${renderExample(jp, pattern.id)}</span><span class="example-zh">${zh}</span></p>`).join("")}</div>${window.JPY5_TEXTBOOK_EXERCISES?.render(pattern.id) || ""}${window.JPY5_TEACHER?.block(window.JPY5_TEACHER.grammar[pattern.id]) || ""}${hasExtra ? `<div class="grammar-extra-action"><button class="grammar-extra-button" type="button" data-extra-id="${pattern.id}" aria-haspopup="dialog">${pattern.exampleLabel?"📖 延伸學習":"📖 附加資訊"}</button></div>` : ""}</article>`;
+  const note = grammarStudy ? escapeHtml(grammarStudy.note(pattern)) : pattern.note;
+  const comparison = grammarStudy?.renderComparison(pattern) || `<p class="contrast-note"><b>辨析</b>${pattern.contrast}</p>`;
+  const studyExamples = grammarStudy?.examples(pattern) || pattern.examples;
+  const formation = grammarStudy?.formation?.(pattern) ?? pattern.formation;
+  const questionCount = patternPractice?.questions(pattern.id).length ?? 0;
+  const id = escapeHtml(pattern.id);
+  const drill = patternPractice ? `<div class="hy-note-practice-actions">
+    <a class="hy-notes-drill" data-drill-pattern="${id}" href="${escapeHtml(patternPractice.url("flashcards", pattern.id).href)}">回想句型 <span aria-hidden="true">→</span></a>
+    ${questionCount ? `<a class="hy-notes-drill hy-notes-question-drill" data-pattern-quiz="${id}" href="${escapeHtml(patternPractice.url("quiz", pattern.id).href)}">做 ${questionCount} 題 <span aria-hidden="true">→</span></a>` : ""}
+  </div>` : "";
+  return `<article class="grammar-card note-card" data-note-pattern="${escapeHtml(pattern.id)}"><div class="card-topline"><span>${pattern.group}</span><span>${String(index + 1).padStart(2,"0")}</span></div><h3 lang="ja">${ruby(pattern.title)}</h3><p class="meaning">${pattern.meaning}</p>${drill}<div class="formation" lang="zh-Hant">${window.JPY5GrammarText.formation(formation)}</div><p class="usage-note">${note}</p>${comparison}${pattern.exampleLabel?`<p class="kicker">${escapeHtml(pattern.exampleLabel)}</p>`:""}<div class="examples-list">${studyExamples.map(([jp, zh]) => `<p class="example"><span class="example-jp" lang="ja">${renderExample(jp, pattern.id)}</span><span class="example-zh">${grammarStudy ? escapeHtml(zh) : zh}</span></p>`).join("")}</div>${window.JPY5_TEXTBOOK_EXERCISES?.render(pattern.id) || ""}${window.JPY5_TEACHER?.block(window.JPY5_TEACHER.grammar[pattern.id]) || ""}${hasExtra ? `<div class="grammar-extra-action"><button class="grammar-extra-button" type="button" data-extra-id="${pattern.id}" aria-haspopup="dialog">${pattern.exampleLabel?"📖 延伸學習":"📖 附加資訊"}</button></div>` : ""}</article>`;
 }
 function section(title, content) { return `<section class="grammar-extra-section"><h3>${title}</h3>${content}</section>`; }
 function list(items) { return `<ul>${items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`; }
@@ -23,22 +36,7 @@ function comparisonTable(comparison) {
   return `<div class="grammar-extra-table-wrap"><table class="grammar-extra-table"><thead>${header}</thead><tbody>${rows.join("")}</tbody></table></div>`;
 }
 // Only the Japanese lines of the supplement use these readings.
-const extraReadings = new Map(Object.entries(window.JPY5_EXTRA_READINGS || {}));
-const extraWords = [...extraReadings.keys()].sort((a, b) => b.length - a.length);
-const extraPattern = extraWords.length
-  ? new RegExp(extraWords.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gu")
-  : null;
-function extraJapanese(text) {
-  if (!extraPattern) return escapeHtml(text);
-  let html = "", offset = 0;
-  for (const match of text.matchAll(extraPattern)) {
-    const word = match[0];
-    html += escapeHtml(text.slice(offset, match.index));
-    html += "<ruby>" + escapeHtml(word) + "<rt>" + escapeHtml(extraReadings.get(word)) + "</rt></ruby>";
-    offset = match.index + word.length;
-  }
-  return html + escapeHtml(text.slice(offset));
-}
+const extraJapanese = window.JPY5GrammarRuby.createReadingRenderer(window.JPY5_EXTRA_READINGS || {});
 function examples(items) { return `<div class="grammar-extra-examples">${items.map(([jp, zh]) => `<article><p lang="ja">${extraJapanese(jp)}</p><p>${escapeHtml(zh)}</p></article>`).join("")}</div>`; }
 function dialogue(items) { return `<div class="grammar-extra-dialogue">${items.map(([speaker, jp, zh]) => `<article><b>${escapeHtml(speaker)}</b><p lang="ja">${extraJapanese(jp)}</p><small>${escapeHtml(zh)}</small></article>`).join("")}</div>`; }
 function quiz(exercises, helpKey) { if (!exercises?.length) return ""; return section("小練習（可選）", `<form class="grammar-extra-quiz">${exercises.map((exercise, question) => `<fieldset data-answer="${exercise.answer}"><legend>${question + 1}. ${escapeHtml(exercise.prompt)}</legend>${window.JPY5ExerciseHelp?.renderInline(`notes-extra:${helpKey}:${question+1}`,exercise.prompt)||""}${JPY5.shuffle(exercise.options.map((_, index) => index)).map(index => `<label class="grammar-extra-option"><input type="radio" name="extra-answer-${question}" value="${index}"> ${escapeHtml(exercise.options[index])}</label>`).join("")}<p class="grammar-extra-question-feedback" hidden></p><p class="grammar-extra-explanation" hidden>${escapeHtml(exercise.explanation)}</p></fieldset>`).join("")}<div><button class="secondary-button" type="submit">提交答案</button><button class="text-button" type="button" data-quiz-retry>再試一次</button></div><p class="grammar-extra-feedback" aria-live="polite"></p></form>`); }
@@ -92,3 +90,54 @@ dialog.addEventListener("submit", event => {
   event.target.querySelector("button[type=submit]").disabled = true;
   feedback.textContent = `答對 ${score} / ${questions.length} 題`;
 });
+
+// This is a tab-local return bookmark. Search terms stay out of links and sync.
+if (patternPractice) {
+  let lastQuery = "";
+  const pageRoute = () => location.pathname + location.search + location.hash;
+  const noteCards = () => [...document.querySelectorAll("[data-note-pattern]")];
+
+  document.addEventListener("input", event => {
+    if (event.target.matches(notesSearchSelector) && !event.isComposing) lastQuery = event.target.value;
+  });
+  document.addEventListener("compositionend", event => {
+    if (event.target.matches(notesSearchSelector)) lastQuery = event.target.value;
+  });
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[href]");
+    if (!link || !patternPractice.plainClick(event)) return;
+    const destination = new URL(link.href);
+    if (destination.origin !== location.origin || (destination.pathname !== patternPractice.url("flashcards").pathname && !link.hasAttribute("data-pattern-quiz"))) return;
+    const card = link.closest("[data-note-pattern]") || noteCards().findLast(entry => entry.getBoundingClientRect().top <= 90);
+    patternPractice.saveBookmark({
+      source: pageRoute(), target: patternPractice.route(destination),
+      id: card?.dataset.notePattern, focus: link.hasAttribute("data-pattern-quiz") ? "quiz" : link.hasAttribute("data-drill-pattern") ? "card" : null,
+      offset: card?.getBoundingClientRect().top, top: scrollY, query: lastQuery.slice(0, 512), at: Date.now()
+    });
+  }, true);
+
+  window.addEventListener("pageshow", event => {
+    let data;
+    try {
+      data = patternPractice.readBookmark();
+      if (!data || data.source !== pageRoute()) return;
+      const back = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
+      const referrer = document.referrer && new URL(document.referrer);
+      if (!event.persisted && !back && !(referrer?.origin === location.origin &&
+          [data.target, data.quizTarget].includes(patternPractice.route(referrer)))) return;
+      sessionStorage.removeItem(patternPractice.key);
+    } catch { return; }
+
+    for (const input of document.querySelectorAll(notesSearchSelector)) {
+      input.value = typeof data.query === "string" ? data.query : "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    const card = noteCards().find(entry => entry.dataset.notePattern === data.id);
+    window.dispatchEvent(new Event("jpy5:notes-position-restored"));
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (data.focus) card?.querySelector(data.focus === "quiz" ? "[data-pattern-quiz]" : "[data-drill-pattern]")?.focus({ preventScroll: true });
+      const top = card && Number.isFinite(data.offset) ? scrollY + card.getBoundingClientRect().top - data.offset : data.top;
+      if (Number.isFinite(top)) window.scrollTo({ top, behavior:"instant" });
+    }));
+  });
+}
