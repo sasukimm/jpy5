@@ -1,26 +1,34 @@
 <!doctype html>
 <html lang="zh-Hant">
-<head>
+<head><script src="assets/site-theme.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#F8F7F3">
   <title>第 13 課完整學習中心 · 日本語 Year 5</title>
   <link rel="stylesheet" href="assets/styles.css?v=32"><link rel="stylesheet" href="assets/site-navigation.css?v=1">
   <script src="assets/common.js?v=4" defer></script>
-  <script src="assets/hub.js?v=3" defer></script>
+    <script src="assets/vocabulary-data.js" defer></script>
+    <script src="assets/data.js" defer></script>
+    <script src="assets/reading-data.js" defer></script>
+    <script src="assets/conversation-data.js" defer></script>
+    <script src="assets/quiz-progress.js" defer></script>
     <link rel="manifest" href="manifest.webmanifest">
     <script src="assets/site-utilities.js?v=2" defer></script>
     <script src="assets/pwa.js?v=5" defer></script>
     <script src="assets/analytics.js" defer></script>
     <script src="assets/lesson-quick-switcher.js?v=8" defer></script>
     <link rel="stylesheet" href="assets/study-design.css?v=2">
+  <link rel="icon" href="assets/hiyori-favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/hiyori.css">
+  <link rel="stylesheet" href="assets/hiyori-interior.css">
+    <script src="assets/hiyori-hub.js" defer></script>
 </head>
 <body class="chapter-home">
   <header class="site-header book-study-header">
   <div class="book-study-top">
-    <a class="book-course-link" href="index.html" aria-label="返回首頁" title="返回首頁"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 12 2.5l9.5 8M5 8.5V20a1 1 0 0 0 1 1h3.5v-7h5v7H18a1 1 0 0 0 1-1V8.5"/></svg></a>
+    <a class="book-course-link" href="index.html" aria-label="返回首頁" title="返回首頁"><span class="hy-study-mark" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 12 2.5l9.5 8M5 8.5V20a1 1 0 0 0 1 1h3.5v-7h5v7H18a1 1 0 0 0 1-1V8.5"/></svg></span></a>
     <details class="book-lesson-picker">
-      <summary><span>第 13 課</span><span class="book-current-title" lang="ja">ゲッキョク株式会社</span></summary>
+      <summary title="切換課次"><span>第 13 課</span><span class="book-current-title" lang="ja">ゲッキョク株式会社</span></summary>
       <nav class="book-lesson-menu" aria-label="切換課次">
         <a class="book-hub-link" href="chapter-13.html">本課總覽</a>
         <a href="chapter-13.html" data-lesson-target="13" aria-current="page">第 13 課<span lang="ja">ゲッキョク株式会社</span></a>
@@ -61,10 +69,27 @@
   <main>
     <section class="lesson-hero formal-lesson-hero">
       <p class="kicker">みんなの日本語 中級Ⅱ · LESSON STUDY HUB</p>
-      <div class="lesson-title-row"><div><span class="chapter-label">第 13 課</span><h1 lang="ja">ゲッキョク株式会社</h1></div><div class="progress-ring"><strong data-progress="overall">0%</strong><span>總進度</span></div></div>
+      <div class="lesson-title-row"><div><span class="chapter-label">第 13 課</span><h1 lang="ja">ゲッキョク株式会社</h1></div><div class="progress-ring"><strong data-progress="overall">0%</strong><span>教材覆蓋</span></div></div>
       <p>完整 191 詞、8 個文法句型、課文朗讀與閱讀理解、會話聆聽、40 題文法題庫及自動保存的學習紀錄。</p>
-      <div class="hub-progress"><span id="hub-progress-bar"></span></div>
+      <div class="hub-progress" aria-hidden="true"><span id="hub-progress-bar"></span></div>
+      <p class="hy-hub-coverage-total" data-hy-coverage-total></p>
     </section>
+    <!-- BEGIN LESSON ACTIONS -->
+    <section class="hy-hub-actions" aria-label="本課題組" data-hy-hub-lesson="13" data-hy-hub-cards="situation dialogue-1 dialogue-2 dialogue-3 dialogue-4 dialogue-5 meaning shadow transfer transfer-next transfer-applied dialogue-comprehension listen-proverb quiz-tate-meaning quiz-tate-formation quiz-tate-context quiz-tatoe-meaning quiz-tatoe-formation quiz-tatoe-context quiz-tarishinai-meaning quiz-tarishinai-formation quiz-tarishinai-context quiz-hodo-meaning quiz-hodo-formation quiz-hodo-context quiz-ndatte-meaning quiz-ndatte-formation quiz-ndatte-context quiz-nagara-meaning quiz-nagara-formation quiz-nagara-context quiz-tsumari-meaning quiz-tsumari-formation quiz-tsumari-context quiz-yone-meaning quiz-yone-formation quiz-yone-context quiz-tate-caution quiz-tate-source quiz-tatoe-noun quiz-tatoe-source quiz-tarishinai-nuance quiz-tarishinai-source quiz-hodo-source quiz-hodo-example quiz-ndatte-register quiz-ndatte-intonation quiz-nagara-noun quiz-nagara-adverb quiz-tsumari-formal quiz-tsumari-dialogue quiz-yone-contrast quiz-yone-source">
+      <div class="hy-hub-action-copy" role="status">
+        <span class="hy-hub-tally">今日題組 · <strong data-hy-hub-count>0 題</strong></span>
+        <h2>本課題組</h2>
+        <p>短練 3 題・深入練習 5 題</p>
+      </div>
+      <div class="hy-hub-links">
+        <a class="hy-hub-primary" href="index.html?practice=quick&amp;lesson=13"><span data-hy-hub-label>開始 3 題短練</span> <span aria-hidden="true">→</span></a>
+        <a class="hy-hub-resume" href="index.html?practice=deep&amp;lesson=13" data-hy-hub-deep>深入練習 5 題（含跟讀）</a>
+        <a class="hy-hub-resume" href="chapter-13-vocabulary.html" data-hy-resume-module>從生字開始</a>
+        <a class="hy-hub-resume" href="chapter-13-quiz.html" data-hy-hub-quiz>文法測驗</a>
+      </div>
+    </section>
+    <a class="hy-hub-extension" href="article-lesson-13-tate-freshness.html"><span>本課延伸</span><strong>剛出爐的狀態，用～たて來記</strong><span aria-hidden="true">→</span></a>
+    <!-- END LESSON ACTIONS -->
     <section class="tool-section">
       <div class="section-heading"><div><p class="kicker">STUDY FLOW</p><h2>本課學習</h2></div><span>所有進度自動保存</span></div>
       <div class="tool-grid">
@@ -74,7 +99,7 @@
         <a class="tool-card accent-sage" href="chapter-13-textbook.html"><div><h3>聽力</h3><span>原聲會話、7 題會話理解、五句重點、重組、填寫及默寫。</span><small data-progress="listening">0/7 題已完成</small></div><b>→</b></a>
         <a class="tool-card" href="chapter-13-review.html"><div><h3>練習</h3><span>老師練習、40 題文法測驗題庫及紀錄。</span><small data-progress="quiz">0 次測驗紀錄</small></div><b>→</b></a>
       </div>
-      <div class="subtools"><span>文法快捷：</span><a href="chapter-13-flashcards.html">文法記憶卡</a><a href="chapter-13-quiz.html">40 題題庫</a><a href="chapter-13-history.html">測驗紀錄</a></div>
+      <div class="subtools"><span>文法快捷：</span><a href="chapter-13-flashcards.html">文法記憶卡</a></div>
       <aside class="lesson-audio-library"><div><p class="kicker">OFFICIAL LESSON AUDIO</p><h2>第 13 課音訊</h2></div><a href="assets/audio/reading/sound202406141718352260.mp3">1–1 課文朗讀 ↗</a><a href="assets/audio/listening/sound202406141718352565.mp3">1–2 會話聆聽 ↗</a><a href="https://ttrw.jp/static/sound/sound202406141718352660.mp3">1–3 綜合問題 ↗</a></aside>
       <aside class="source-note"><div><p class="kicker">SOURCE COVERAGE</p><h2>本學習中心的收錄範圍</h2><p>主模組收錄本課指定閱讀、會話及文法。教科書「問題」的額外文章及書寫任務（PDF第13–14頁／印刷第13–14頁）目前只連結原教材，未整合為App題目或評分；本中心並非整本教科書的完整替代。<a href="https://ttrw.jp/static/textbook//1027/%E5%A4%A7%E5%AE%B6%E7%9A%84%E6%97%A5%E8%AF%AD%E4%B8%AD%E7%BA%A72%E7%AC%AC13%E8%AF%BE.pdf#page=13" target="_blank" rel="noopener">查看「問題」原教材 ↗</a> · <a href="https://ttrw.jp/static/sound/sound202406141718352660.mp3" target="_blank" rel="noopener">1–3 綜合問題錄音 ↗</a>。外部教材及這段錄音需要網絡。</p></div></aside>
     </section>

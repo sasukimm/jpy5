@@ -1,18 +1,20 @@
 <!doctype html>
 <html lang="zh-Hant">
-<head>
+<head><script src="assets/site-theme.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#829D34">
   <title>第 15 課完整詞彙 · 日本語 Year 5</title>
   <link rel="stylesheet" href="assets/styles.css?v=32"><link rel="stylesheet" href="assets/site-navigation.css?v=1">
   <link rel="stylesheet" href="assets/adverb-notes.css?v=2026121303">
-  <link rel="icon" href="assets/app-icon.png">
+  <link rel="icon" href="assets/hiyori-favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/app-icon.png">
   <script src="assets/exercise-question-help.js?v=1" defer></script><script src="assets/ch15-exercise-help-data.js?v=1" defer></script><script src="assets/ch15-common.js?v=4" defer></script>
   <script src="assets/ch15-vocabulary-data.js?v=2" defer></script>
   <script src="assets/pronunciation.js?v=1" defer></script>
-  <script src="assets/ch15-teacher-nov28.js?v=20261205help" defer></script><script src="assets/ch15-teacher-dec05.js?v=20261219" defer></script><script src="assets/ch15-teacher-december.js?v=20261219" defer></script><script src="assets/ch15-vocabulary.js?v=20261219" defer></script>
+  <script src="assets/ch15-teacher-nov28.js?v=20261205help" defer></script><script src="assets/ch15-teacher-dec05.js?v=20261219" defer></script><script src="assets/ch15-teacher-december.js?v=20261219" defer></script><script src="assets/vocabulary-cues.js?v=1" defer></script>
+  <script src="assets/vocabulary-recall.js?v=1" defer></script>
+  <script src="assets/ch15-vocabulary.js?v=recall1" defer></script>
     <link rel="manifest" href="manifest.webmanifest">
     <script src="assets/site-utilities.js?v=2" defer></script>
     <script src="assets/pwa.js?v=5" defer></script>
@@ -22,13 +24,19 @@
   <link rel="stylesheet" href="assets/ch13-teacher-additions.css?v=2"><link rel="stylesheet" href="assets/ch15-teacher-nov28.css?v=1"><link rel="stylesheet" href="assets/exercise-question-help.css?v=2"><link rel="stylesheet" href="assets/ch15-teacher-dec05.css?v=20261219">  <link rel="stylesheet" href="assets/study-design.css?v=2026121302">
   <link rel="stylesheet" href="assets/book-workbooks.css?v=2026121303">
   <script src="assets/book-workbooks.js?v=2026121304" defer></script>
+  <script src="assets/vocabulary-context-cues.js?v=1" defer></script>
+  <script src="assets/vocabulary-context.js?v=1" defer></script>
+  <link rel="stylesheet" href="assets/hiyori.css">
+  <link rel="stylesheet" href="assets/hiyori-interior.css">
+  <link rel="stylesheet" href="assets/vocabulary-recall.css?v=1">
+  <link rel="stylesheet" href="assets/vocabulary-context.css?v=1">
 </head>
 <body>
   <header class="site-header book-study-header">
   <div class="book-study-top">
-    <a class="book-course-link" href="index.html" aria-label="返回首頁" title="返回首頁"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 12 2.5l9.5 8M5 8.5V20a1 1 0 0 0 1 1h3.5v-7h5v7H18a1 1 0 0 0 1-1V8.5"/></svg></a>
+    <a class="book-course-link" href="index.html" aria-label="返回首頁" title="返回首頁"><span class="hy-study-mark" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 12 2.5l9.5 8M5 8.5V20a1 1 0 0 0 1 1h3.5v-7h5v7H18a1 1 0 0 0 1-1V8.5"/></svg></span></a>
     <details class="book-lesson-picker">
-      <summary><span>第 15 課</span><span class="book-current-title" lang="ja">働かない「働きアリ」</span></summary>
+      <summary title="切換課次"><span>第 15 課</span><span class="book-current-title" lang="ja">働かない「働きアリ」</span></summary>
       <nav class="book-lesson-menu" aria-label="切換課次">
         <a class="book-hub-link" href="chapter-15.html">本課總覽</a>
         <a href="chapter-13-vocabulary.html" data-lesson-target="13">第 13 課<span lang="ja">ゲッキョク株式会社</span></a>
@@ -82,7 +90,7 @@
         <div class="book-card-foot"><span id="vocab-progress"></span><a href="#vocab-sources">詞表來源</a></div>
       </div>
       <section class="vocab-list-column" id="book-vocab-list" aria-label="詞表與搜尋" hidden><div class="book-word-list-heading"><h2>詞彙表</h2><span id="vocab-count" role="status"></span></div>
-        <div class="vocab-list-tools"><select id="list-section" aria-label="詞彙表分類"><option value="all">全部分類</option><option value="grammar">文法・練習</option><option value="speaking">話す・聞く</option><option value="reading">読む・書く</option><option value="proper">固有名詞</option></select><input class="search-input" id="vocab-search" type="search" aria-label="搜尋詞彙" placeholder="假名、漢字、原寫或中文"></div>
+        <div class="vocab-list-tools"><select id="list-section" aria-label="詞彙表分類"><option value="all">全部分類</option><option value="grammar">文法・練習</option><option value="speaking">話す・聞く</option><option value="reading">読む・書く</option><option value="proper">固有名詞</option></select><input class="search-input" id="vocab-search" type="search" aria-label="搜尋詞彙" placeholder="中日文、假名、羅馬字"></div>
         <div class="vocab-list" id="vocab-list"></div>
       </section>
     </section>
@@ -161,6 +169,6 @@ B：え！すごく辛いよ！舌がおかしいんじゃない？</li></ol>
     </section>
     <!-- END SHARED ADVERB NOTES -->
   </main>
-  <footer>內容依據 Chapter 15 Vocabulary PDF 全 146 詞整理；學習進度只儲存在本機裝置。</footer>
+  <footer>內容依據 Chapter 15 Vocabulary PDF 全 146 詞整理；生字卡進度會自動保存，登入後可同步。情境回想只存於此裝置。</footer>
 </body>
 </html>
