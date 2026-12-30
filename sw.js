@@ -12,6 +12,7 @@ let job = null;
 let removing = false;
 let lastError = null;
 let lastTransfer = null;
+let statusRevision = 0;
 
 const allowed = url => url.origin === self.location.origin && url.href.startsWith(SCOPE) && !/\.(?:pdf|mp3)$/i.test(decodeURIComponent(url.pathname));
 const urls = MANIFEST.assets.map(path => new URL(path, SCOPE).href);
@@ -58,43 +59,55 @@ async function prepareTeacherUpgrade() {
   }
 }
 
-async function readState() {
-  if (!await caches.has(META)) return null;
+async function readState(valid = () => true) {
+  if (!await caches.has(META) || !valid()) return null;
   const response = await (await caches.open(META)).match(STATE);
   return response ? response.json() : null;
 }
 
-async function complete(state) {
+async function complete(state, valid = () => true) {
   if (!state?.cache?.startsWith(PREFIX) || !Array.isArray(state.urls) || !state.urls.length) return false;
-  if (!(await caches.keys()).includes(state.cache)) return false;
+  if (!(await caches.keys()).includes(state.cache) || !valid()) return false;
   const keys = new Set((await (await caches.open(state.cache)).keys()).map(request => request.url));
   return state.urls.every(url => allowed(new URL(url)) && keys.has(url));
 }
 
-async function status() {
-  const current = job;
-  const { state, ready } = await (current ? current.snapshot : packageStatus());
-  const partial = !current && (await caches.keys()).some(key => key.startsWith(packagePrefix) && key !== state?.cache);
-  if (current !== job) return status();
-  const transfer = current?.transfer || lastTransfer;
-  return { type: "JPY5_OFFLINE_STATUS", ready, version: ready ? state.version : null,
-    availableVersion: MANIFEST.version, updateAvailable: ready && state.version !== MANIFEST.version,
-    downloading: !!current, canCancel: !!current && !current.publishing && !current.controller.signal.aborted,
-    completed: transfer ? transfer.reused + transfer.downloaded : 0,
-    total: urls.length, bytes: MANIFEST.bytes, transfer,
-    error: lastError || (!current && (partial || (state && !ready)) ? "incomplete" : null) };
+async function packageStatus(valid = () => true) {
+  const state = await readState(valid);
+  return { state, ready: valid() && await complete(state, valid) };
 }
 
-async function packageStatus() {
-  const state = await readState();
-  return { state, ready: await complete(state) };
+async function publishStatus(post, expectedJob) {
+  // A status query may have started before a download or removal and finish
+  // afterward. Recheck at the actual publication boundary.
+  while (expectedJob === undefined || expectedJob === job) {
+    const revision = statusRevision;
+    const valid = () => revision === statusRevision;
+    const current = job;
+    const { state, ready } = removing ? { state: null, ready: false }
+      : await (current ? current.snapshot : packageStatus(valid));
+    if (!valid()) continue;
+    const partial = !removing && !current &&
+      (await caches.keys()).some(key => key.startsWith(packagePrefix) && key !== state?.cache);
+    if (!valid()) continue;
+    const transfer = current?.transfer || lastTransfer;
+    post({ type: "JPY5_OFFLINE_STATUS", ready, version: ready ? state.version : null,
+      availableVersion: MANIFEST.version, updateAvailable: ready && state.version !== MANIFEST.version,
+      downloading: !!current, canCancel: !!current && !current.publishing && !current.controller.signal.aborted,
+      completed: transfer ? transfer.reused + transfer.downloaded : 0,
+      total: urls.length, bytes: MANIFEST.bytes, transfer,
+      error: lastError || (!current && (partial || (state && !ready)) ? "incomplete" : null) });
+    return;
+  }
 }
 
 async function tellClients(current = job) {
-  const message = await status();
   const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
-  if (current !== job) return;
-  windows.filter(client => client.url.startsWith(SCOPE)).forEach(client => client.postMessage(message));
+  await publishStatus(message => {
+    for (const client of windows) {
+      if (client.url.startsWith(SCOPE)) client.postMessage(message);
+    }
+  }, current);
 }
 
 async function reportProgress(current, force = false) {
@@ -233,6 +246,7 @@ async function download(current) {
   } finally {
     lastTransfer = transfer;
     job = null;
+    statusRevision++;
     await tellClients();
   }
 }
@@ -246,11 +260,12 @@ self.addEventListener("message", event => {
   if (!event.source?.url?.startsWith(SCOPE)) return;
   const type = event.data?.type;
   if (type === "JPY5_ACTIVATE" || type === "JPY5_SKIP_WAITING") event.waitUntil(self.skipWaiting());
-  if (type === "JPY5_CACHE_STATUS") event.waitUntil(status().then(message => event.source.postMessage(message)).catch(() => event.source.postMessage({ type: "JPY5_OFFLINE_UNAVAILABLE" })));
+  if (type === "JPY5_CACHE_STATUS") event.waitUntil(publishStatus(message => event.source.postMessage(message)).catch(() => event.source.postMessage({ type: "JPY5_OFFLINE_UNAVAILABLE" })));
   if (type === "JPY5_DOWNLOAD" && !job && !removing) {
     lastError = null;
     job = { controller: new AbortController(), snapshot: packageStatus(), lastReport: 0,
       transfer: { phase: "checking", checked: 0, reused: 0, downloaded: 0, needed: null } };
+    statusRevision++;
     job.promise = download(job);
     event.waitUntil(job.promise);
   }
@@ -265,6 +280,7 @@ self.addEventListener("message", event => {
   }
   if (type === "JPY5_REMOVE" && !removing) {
     removing = true;
+    statusRevision++;
     event.waitUntil((async () => {
       try {
         for (const key of await caches.keys()) if (key.startsWith(PREFIX)) await caches.delete(key);
@@ -272,7 +288,11 @@ self.addEventListener("message", event => {
         lastError = null;
         lastTransfer = null;
       } catch { lastError = "remove"; }
-      finally { removing = false; await tellClients(); }
+      finally {
+        removing = false;
+        statusRevision++;
+        await tellClients();
+      }
     })());
   }
 });
