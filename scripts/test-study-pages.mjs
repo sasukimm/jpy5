@@ -10,7 +10,7 @@ const sandbox = {self: {}};
 vm.runInNewContext(await readFile('assets/offline-assets.js', 'utf8'), sandbox);
 const publicFiles = new Set([...sandbox.self.JPY5_OFFLINE_MANIFEST.assets, 'sw.js', 'assets/offline-assets.js']);
 for (const file of await readdir('assets/worksheets')) {
-  if (/^(?:lesson14-quiz2-26a|lesson15-reading-teacher-20261128|lesson15-conversation-teacher-20261205)\.pdf$/.test(file)) {
+  if (/^(?:lesson14-quiz2-26a|lesson15-reading-teacher-20261128|lesson15-conversation-teacher-20261205|lesson15-(?:grammar|conversation)-teacher-20261212|lesson15-grammar-teacher-20261219)\.pdf$/.test(file)) {
     publicFiles.add('assets/worksheets/' + file);
   }
 }
@@ -37,7 +37,7 @@ try {
   page.on('pageerror', error => errors.push([page.url(), error.message]));
   const fragmentLinks = new Set();
   const pages = [...publicFiles].filter(file => file.endsWith('.html'));
-  assert.equal(pages.length, 111);
+  assert.equal(pages.length, 117);
   const viewports = [
     {width: 320, height: 780}, {width: 390, height: 844},
     {width: 810, height: 1080}, {width: 1440, height: 1000}

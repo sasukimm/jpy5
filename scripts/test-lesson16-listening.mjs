@@ -35,14 +35,16 @@ const page=await browserContext.newPage(),errors=[];page.on("pageerror",error=>e
 try{
  for(const [index,viewport] of [{width:1280,height:900},{width:810,height:1080},{width:390,height:844}].entries()){
   await page.setViewportSize(viewport);await page.goto(`${base}/chapter-16-textbook.html`);
+  await chooseListeningMode(page, "dialogue");
   if(index===0){
    assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button=>button.classList.contains("active")),true);
    assert.deepEqual(await page.locator(".listening-modes [data-mode]").evaluateAll(nodes=>nodes.map(node=>node.dataset.mode)),["dialogue","activities","focus","supplement","cards","choice","order","cloze","dictation","mistakes"]);
    const migrated=await page.evaluate(()=>JSON.parse(localStorage.getItem("jpy5.chapter16.conversation")));
    assert.equal(migrated.itemSetVersion,2);assert.deepEqual(migrated.marks,{3:"correct",10:"wrong"});assert.deepEqual(migrated.mistakes,{3:2,10:3});assert.deepEqual(migrated.stars,{3:true,10:true});assert.equal(migrated.card,2);
-  }else await chooseListeningMode(page, "dialogue");
+  }
+
   assert.equal(await page.locator(".focus-line").count(),10);assert.equal(await page.locator('.dialogue-row [data-listen]').count(),10);
-  await page.locator('[data-listen="1"]').click();assert(Math.abs(await page.locator("#lesson-audio").evaluate(audio=>audio.currentTime)-data.items[0].start)<.05);
+  await page.locator('[data-listen="1"]').click();assert(Math.abs(await page.locator("#lesson-audio").evaluate(audio=>audio.currentTime)-32.60)<.05);
   await page.locator('[data-listen="2"]').click();const pauseBaseline=await page.locator("#lesson-audio").getAttribute("data-pause-count");await page.locator("#lesson-audio").evaluate(audio=>{audio.currentTime=33.5;audio.dispatchEvent(new Event("timeupdate"));});
   assert.equal(await page.locator("#lesson-audio").getAttribute("data-pause-count"),pauseBaseline,"stale replay listener paused a newer clip");
   await page.locator("#lesson-audio").evaluate(audio=>{audio.currentTime=35.8;audio.dispatchEvent(new Event("timeupdate"));});assert.equal(await page.locator("#lesson-audio").getAttribute("data-pause-count"),String(Number(pauseBaseline)+1));

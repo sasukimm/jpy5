@@ -203,8 +203,14 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   }
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-  assert(await page.locator('body > footer').evaluate(footer =>
-    footer.getBoundingClientRect().bottom < document.querySelector('[data-reading-dock]').getBoundingClientRect().top));
+  assert(await page.locator('body > footer').evaluate(footer => {
+    const footerBox = footer.getBoundingClientRect();
+    const dockBox = document.querySelector('[data-reading-dock]').getBoundingClientRect();
+    const readingBox = document.querySelector('#reading-stage').getBoundingClientRect();
+    const questionsBox = document.querySelector('.reader-companion').getBoundingClientRect();
+    return footerBox.bottom <= innerHeight && footerBox.top >= dockBox.bottom
+      && readingBox.bottom <= dockBox.top && questionsBox.bottom <= dockBox.top;
+  }), 'Desktop reserves separate room for both reading columns, the dock and the footer');
   assert.deepEqual(errors, []);
   await page.close();
 
@@ -212,8 +218,27 @@ try {
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block'
   });
   await phone.goto(`${base}chapter-13-reading.html`, { waitUntil: 'domcontentloaded' });
+  const phoneDock = phone.locator('[data-reading-dock]');
+  const settings = phoneDock.getByRole('button', { name: '播放設定' });
+  const phoneSpeed = phoneDock.locator('[data-reading-playback-speed]');
+  assert.equal(await settings.getAttribute('aria-expanded'), 'false');
+  assert.equal(await phoneSpeed.isVisible(), false);
+  assert.equal(await phoneDock.locator('[data-dock-loop]').isVisible(), false);
+  assert((await phoneDock.boundingBox()).height <= 54, 'The parked dock fits on one line');
+  await settings.tap();
+  assert.equal(await phoneDock.getByRole('button', { name: '收起設定' }).getAttribute('aria-expanded'), 'true');
+  assert.equal(await phoneDock.locator('[data-dock-loop]').isVisible(), true);
+  await phoneSpeed.selectOption('1');
+  await phoneDock.getByRole('button', { name: '收起設定' }).tap();
+  assert.equal(await phoneSpeed.isVisible(), false);
+  assert.equal(await phone.locator(fullSelector).evaluate(audio => audio.paused), true);
   await phone.locator('[data-dock-play]').tap();
   await waitForMedia(phone, fullSelector, { min: 0.1 });
+  assert.equal(await settings.getAttribute('aria-expanded'), 'false');
+  assert((await phoneDock.boundingBox()).height <= 54, 'Playback keeps the mobile player on one line');
+  await settings.tap();
+  assert.equal(await phoneDock.getByRole('button', { name: '收起設定' }).getAttribute('aria-expanded'), 'true');
+  assert.equal(await phoneSpeed.isVisible(), true);
   await showReadingWorkspace(phone, 'practice');
   assert.equal(await phone.locator(fullSelector).evaluate(audio => audio.paused), false);
   const touchBar = await phone.locator('[data-dock-progress]').boundingBox();
@@ -221,6 +246,10 @@ try {
   await waitForMedia(phone, fullSelector, { min: 123, max: 131 });
   await phone.locator('[data-dock-play]').tap();
   await waitForMedia(phone, fullSelector, { paused: true });
+  assert.equal(await phoneDock.getByRole('button', { name: '收起設定' }).getAttribute('aria-expanded'), 'true');
+  await phoneDock.getByRole('button', { name: '收起設定' }).tap();
+  assert.equal(await settings.getAttribute('aria-expanded'), 'false');
+  assert.equal(await phoneSpeed.isVisible(), false);
   await showReadingWorkspace(phone, 'original');
   await phone.locator('[data-peek-paragraph="1"]').tap();
   assert.equal(await phone.locator('#reader-translation-1').isVisible(), true);
@@ -228,7 +257,14 @@ try {
   await waitForMedia(phone, clipSelector, { min: 79.94, max: 80.94 });
   assert.equal(await phone.locator('#reader-translation-1').isVisible(), true);
   assert(await phone.getByRole('button', { name: '返回全文播放' }).isVisible());
-  assert((await phone.locator('[data-reading-dock]').boundingBox()).height <= 70);
+  assert((await phoneDock.boundingBox()).height <= 54, 'Sentence playback does not expand the settings');
+  await settings.tap();
+  assert((await phoneDock.boundingBox()).height <= 100, 'Manually expanded dock fits within two rows');
+  await phoneDock.getByRole('button', { name: '收起設定' }).tap();
+  assert.equal(await phoneSpeed.isVisible(), false);
+  assert.equal(await phone.locator(clipSelector).evaluate(audio => audio.paused), false);
+  await settings.tap();
+  assert.equal(await phoneSpeed.isVisible(), true);
   assert.equal(await phone.locator('[data-reading-sentence="1-1"]').getAttribute('aria-pressed'), 'true');
   await phone.locator('[data-reading-sentence="1-2"]').tap();
   await waitForMedia(phone, clipSelector, { min: 86.79, max: 87.79 });
@@ -251,6 +287,17 @@ try {
   await phone.unroute('**/*.mp3', unavailable);
   await phone.locator('[data-dock-play]').tap();
   await waitForMedia(phone, fullSelector, { min: 0.1 });
+  await phone.setViewportSize({ width: 360, height: 490 });
+  await phone.goto(`${base}chapter-16-reading.html`);
+  await phone.evaluate(() => document.fonts.ready);
+  const lineClearsDock = () => phone.locator('[data-reading-sentence="1-1"]').evaluate(line =>
+    line.getClientRects()[0].bottom < document.querySelector("[data-reading-dock]").getBoundingClientRect().top
+  );
+  assert.equal(await lineClearsDock(), false, 'The small initial viewport hides the opening line');
+  await phone.locator('[data-dock-play]').tap();
+  await waitForMedia(phone, fullSelector, { min: 0.1 });
+  assert(await lineClearsDock(), 'Starting above the passage brings its opening line into view');
+  assert((await phoneDock.boundingBox()).height <= 54);
   await phone.close();
   console.log('PASS dark mode, 320–1440px layout, touch seeking and inline translation on mobile, and full-track retry');
 } finally {

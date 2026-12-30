@@ -5,7 +5,7 @@ import { dirname, extname, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import vm from "node:vm";
 import { chromium } from "playwright";
-import { chooseListeningMode } from "./listening-study-test-helpers.mjs";
+import { chooseListeningMode, listeningReplayTargets } from "./listening-study-test-helpers.mjs";
 import { mockSegmentMedia } from "./segment-media-fixture.mjs";
 
 // Set JPY5_OLDER_GRAMMAR_MANIFEST to validate Years 1–4 against Japanese Study.
@@ -112,7 +112,7 @@ try {
   }
 
   const lessons = process.env.JPY5_LISTENING_LESSONS?.split(",").map(Number) || [13, 14, 16, 17, 18, 19, 20, 15];
-  const url = n => `http://127.0.0.1:${server.address().port}/chapter-${n}-textbook.html`;
+  const url = n => `http://127.0.0.1:${server.address().port}/chapter-${n}-textbook.html?mode=dialogue`;
   const localLinks = new Set();
   async function checkLesson(lesson) {
     await page.goto(url(lesson));
@@ -243,9 +243,9 @@ try {
       await page.locator("#toggle-focus").click();
       assert(await focus.isVisible());
     } else {
-      for (const { id, start } of targets) {
+      for (const { id, start } of await listeningReplayTargets(lesson, targets)) {
         await page.locator(`.dialogue-list [data-listen-target="${id}"]`).click();
-        assert.equal(await page.locator("#lesson-audio").evaluate(audio => audio.currentTime), start);
+        assert.equal(await page.locator("#lesson-audio").evaluate(audio => audio.currentTime), start, `Lesson ${lesson} target ${id} replay start`);
       }
     }
     if (lesson === 13) {

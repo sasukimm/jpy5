@@ -15,6 +15,15 @@ const manifestSource = await readFile("assets/offline-assets.js", "utf8");
 const sandbox = { self: {} }; vm.runInNewContext(manifestSource, sandbox);
 const manifest = sandbox.self.JPY5_OFFLINE_MANIFEST;
 const pages = manifest.assets.filter(path => path.endsWith(".html"));
+// Hold one coherent release while other work in the branch continues.
+// The injected publish fixtures below still simulate concurrent updates.
+const originalBodies = new Map(await Promise.all(manifest.assets.map(async file => {
+  const body = await readFile(file);
+  const normalized = /\.(?:html|js|mjs|css|json|webmanifest|md)$/i.test(file)
+    ? Buffer.from(body.toString("utf8").replace(/\r\n/g, "\n")) : body;
+  assert.equal(createHash("sha256").update(normalized).digest("hex"), manifest.hashes[file], file + ": offline release out of date");
+  return [file, body];
+})));
 const benchmarkRef = process.env.JPY5_OFFLINE_BASELINE_REF;
 const baselineWorker = benchmarkRef && execFileSync("git", ["show", `${benchmarkRef}:sw.js`]);
 const benchmarkOnly = !!baselineWorker || process.env.JPY5_OFFLINE_BENCHMARK_ONLY === "1";
@@ -29,13 +38,13 @@ const addedFile = "assets/offline-added-fixture.txt";
 const deletedFile = "assets/app-icon.png";
 const missingFile = "chapter-20.html";
 const damagedFile = "assets/ch20-quiz.js";
-const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json", ".pdf": "application/pdf" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".webmanifest": "application/manifest+json", ".pdf": "application/pdf" };
 
 async function publish(version, paths, { add = false, remove = false } = {}) {
   changedFiles = new Map();
   const hashes = { ...manifest.hashes };
   for (const file of paths) {
-    const text = (await readFile(file, "utf8")).replace(/\r\n/g, "\n");
+    const text = originalBodies.get(file).toString("utf8").replace(/\r\n/g, "\n");
     const marker = file.endsWith(".html") ? `\n<!-- ${version} -->\n` : `\n// ${version}\n`;
     changedFiles.set(file, Buffer.from(text + marker));
   }
@@ -69,7 +78,7 @@ const server = createServer(async (request, response) => {
     if (file === "fixture.PDF") body = Buffer.from("%PDF-1.7 fixture");
     if (file === "sw.js" && baselineWorker) body = baselineWorker;
     if (file === "assets/offline-assets.js") body = Buffer.from(`self.JPY5_OFFLINE_MANIFEST = ${JSON.stringify(release)};`);
-    body ||= await readFile(absolute);
+    body ||= originalBodies.get(file) ?? await readFile(absolute);
     if (file === corrupt) body = Buffer.from("changed during deployment");
     response.writeHead(200, { "Content-Type": types[extname(file).toLowerCase()] || "text/plain", "Cache-Control": "no-store" });
     if (meter && !response.destroyed) meter.bytes += body.length;
@@ -192,11 +201,13 @@ async function retained(page) {
   assert.deepEqual(await page.evaluate(async () => [localStorage.getItem("jpy5.chapter13.offlineTest"), localStorage.getItem("jpy5.chapter20.quiz.activeRun"), localStorage.getItem("unrelated"), await (await (await caches.open("other-app-cache")).match("/other-app/keep")).text(), await (await (await caches.open("jpy5-precache-abcd1234")).match("/other-app/keep")).text()]), ["keep-progress", "keep-draft", "keep-other-data", "keep", "keep-legacy-other-scope"]);
 }
 async function checkOfflineReader(page) {
-  const classUpdate = page.getByRole("region", { name: "課堂更新" });
+  const classUpdate = page.getByRole("region", { name: "跟班進度" });
   assert.equal(await classUpdate.locator("time").getAttribute("datetime"), "2026-12-27");
-  assert.deepEqual((await classUpdate.locator("dd").allInnerTexts()).map(text => text.replace(/\s+/g, " ")), [
-    "第 15 課・文法⑧ ～だけじゃなく……も 教埋文法⑨同老師副詞，就開始第 16 課。", "第 3 頁（老師冇講）"
-  ]);
+  assert.equal(await classUpdate.locator("dd").count(), 2);
+  assert.equal((await classUpdate.locator("dd").first().innerText()).replace(/\s+/g, " "),
+    "第 15 課・文法⑧ ～だけじゃなく……も 教埋文法⑨同老師副詞，就開始第 16 課。");
+  assert.equal(await classUpdate.locator("[data-hy-homework-original]").innerText(), "第 3 頁（老師冇講）");
+  assert.equal(await classUpdate.locator(".hy-homework-status").innerText(), "待老師確認");
   await page.locator('.home-module-nav a[data-module="reading"]').click();
   const passage = page.locator("#reading-stage");
   const paragraph = passage.locator(".unified-reading-paragraph").first();
@@ -310,6 +321,10 @@ try {
     const response = await page.goto(`${base}${file}?offline-test=1`);
     assert.equal(response.status(), 200, file);
     assert(await page.locator('link[href^="assets/study-design.css"]').evaluate(link => Boolean(link.sheet)), `${file} must load the shared design offline`);
+    assert(await page.locator('link[href="assets/hiyori.css"]').evaluate(link => Boolean(link.sheet)), file + " must load Hiyori styles offline");
+    if (file !== "index.html") {
+      assert(await page.locator('link[href="assets/hiyori-interior.css"]').evaluate(link => Boolean(link.sheet)), file + " must load Hiyori styles offline");
+    }
     await revealOfflineButton(page);
     await page.waitForSelector(".pwa-status");
   }

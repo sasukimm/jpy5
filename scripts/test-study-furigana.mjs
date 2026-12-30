@@ -15,16 +15,17 @@ await page.route("**/*", route => {
     ? route.fulfill({path: file}) : route.abort();
 });
 
-async function check(selector, lesson) {
-  const lines = await page.locator(selector).evaluateAll(nodes => nodes.map(node => {
+async function check(selector, lesson, keepLineBreaks = false) {
+  const lines = await page.locator(selector).evaluateAll((nodes, keepLineBreaks) => nodes.map(node => {
     const copy = node.cloneNode(true);
     const invalid = [...copy.querySelectorAll("ruby")].some(ruby =>
       ruby.querySelector("ruby") || !ruby.querySelector(":scope > rt")?.textContent.trim());
     copy.querySelectorAll("rt,rp").forEach(part => part.remove());
+    if (keepLineBreaks) copy.querySelectorAll("br").forEach(part => part.replaceWith("\n"));
     const text = copy.textContent.trim();
     copy.querySelectorAll("ruby, .cloze-blank").forEach(part => part.remove());
     return {text, invalid, bare: copy.textContent.trim()};
-  }));
+  }), keepLineBreaks);
   assert(lines.length, lesson + " missing " + selector);
   for (const {text, invalid, bare} of lines) {
     assert(!invalid, lesson + " invalid ruby in " + text);
@@ -32,6 +33,12 @@ async function check(selector, lesson) {
   }
   return lines.map(line => line.text);
 }
+
+const comparisonReadings = {
+  17: [["撮影場所", "さつえいばしょ"], ["催し", "もよおし"], ["会員証", "かいいんしょう"]],
+  19: [["高校生", "こうこうせい"], ["向け", "むけ"], ["九時", "くじ"], ["五時", "ごじ"], ["開いて", "あいて"], ["表れ", "あらわれ"]],
+  20: [["今日", "きょう"], ["開く", "あく"], ["毎朝", "まいあさ"], ["歩いて", "あるいて"], ["弾ける", "ひける"], ["曲がって", "まがって"]],
+};
 
 try {
   const pronunciation = {window: {}};
@@ -54,9 +61,27 @@ try {
     const open = section => page.goto("http://localhost/chapter-" + n + "-" + section + ".html");
     await open("notes");
     await check(".note-card .example-jp", n);
+    const originals = await page.evaluate(() => window.JPY5_DATA.patterns.flatMap(pattern => pattern.examples.map(([jp]) => jp)));
+    assert.deepEqual(await check(".note-card > .examples-list .example-jp", n, true), originals);
     if (n === 14) {
       const john = page.locator(".example-jp").filter({hasText: "ジョンさん"}).filter({hasText: "日本人"});
       assert.deepEqual(await john.locator("rt").allTextContents(), ["かあ", "にほんじん", "にほんご", "じょうず"]);
+    }
+    if (n === 15) {
+      const examples = page.locator('[data-grammar-id="dakejanaku"] .examples-list .example-jp');
+      const marked = await examples.locator('.grammar-target').allTextContents();
+      assert(marked.includes("だけじゃなく"));
+      assert.equal(marked.filter(part => part === "も").length, await examples.count());
+    }
+    if (comparisonReadings[n]) {
+      const pairs = await page.locator(".note-card [data-grammar-comparison] .example-jp ruby").evaluateAll(nodes => nodes.map(ruby => {
+        const label = ruby.querySelector(":scope > rt").textContent;
+        const word = [...ruby.childNodes].filter(node => node.nodeName !== "RT").map(node => node.textContent).join("");
+        return [word, label];
+      }));
+      for (const [word, reading] of comparisonReadings[n]) {
+        assert(pairs.some(([base, kana]) => base === word && kana === reading), `${n} comparison reading for ${word} must be ${reading}`);
+      }
     }
     await open("reading");
     await check("[data-reading-sentence], .reader-article-heading h1", n);

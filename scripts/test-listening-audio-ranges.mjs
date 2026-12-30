@@ -10,13 +10,18 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const root = process.cwd();
 const native = process.env.JPY5_NATIVE_LISTENING_AUDIO === "1";
 const selected = process.env.JPY5_LISTENING_LESSONS?.split(",").map(Number);
+const playbackContext = { window: {} };
+vm.runInNewContext(await readFile("assets/hiyori-listening.js", "utf8"), playbackContext);
+const shortRangeFor = playbackContext.window.HiyoriListening.shortRangeFor;
 const lessons = [];
 for (let number = 13; number <= 20; number++) {
   if (selected && !selected.includes(number)) continue;
   const context = { window: {} };
   vm.runInNewContext(await readFile(`assets/${number === 13 ? "" : `ch${number}-`}conversation-data.js`, "utf8"), context);
   const data = context.window.JPY5_CONVERSATION;
-  const targets = Array.from(data.listeningTargets || data.items, t => ({ id: t.id, start: t.start, end: t.end }));
+  const targets = Array.from(data.listeningTargets || data.items, target => ({
+    id: target.id, start: target.start, end: target.end, ...shortRangeFor(number, target.id),
+  }));
   assert(targets.every(t => Number.isFinite(t.start) && Number.isFinite(t.end) && t.start >= 0 && t.end > t.start));
   lessons.push({ number, targets });
 }

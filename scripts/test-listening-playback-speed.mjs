@@ -1,4 +1,4 @@
-import {chooseListeningMode} from "./listening-study-test-helpers.mjs";
+import {chooseListeningMode, listeningReplayTargets} from "./listening-study-test-helpers.mjs";
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createServer} from 'node:http';
@@ -36,7 +36,8 @@ try{
   assert.equal(await page.locator(selector).inputValue(),n===lessons[0]?'1':'1.75');
   assert.deepEqual(await page.locator(selector+' option').evaluateAll(opts=>opts.map(o=>+o.value)),rates);
   assert.equal(await page.getByLabel('播放速度').count(),1);
-  const clips=await page.evaluate(()=>(window.JPY5_CONVERSATION.listeningTargets||window.JPY5_CONVERSATION.items)),c=[...clips].sort((a,b)=>(a.end-a.start)-(b.end-b.start))[0];
+  const targets=await page.evaluate(()=>(window.JPY5_CONVERSATION.listeningTargets||window.JPY5_CONVERSATION.items));
+  const clips=await listeningReplayTargets(n, targets),c=[...clips].sort((a,b)=>(a.end-a.start)-(b.end-b.start))[0];
   for(const rate of rates){
    await page.locator(selector).selectOption(String(rate));
    await page.locator(`[data-listen="${c.id}"], [data-listen-target="${c.id}"]`).click();await playing(page);

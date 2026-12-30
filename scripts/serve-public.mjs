@@ -19,10 +19,18 @@ for(const directory of ['assets/audio/reading','assets/audio/listening']) {
     if(entry.isFile() && entry.name.endsWith('.mp3')) allowed.add(`${directory}/${entry.name}`);
   }
 }
-const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',webmanifest:'application/manifest+json',png:'image/png',svg:'image/svg+xml',md:'text/plain',mp3:'audio/mpeg',pdf:'application/pdf'};
-createServer(async(req,res)=>{
-  const path=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
-  if(!['GET','HEAD'].includes(req.method)||!allowed.has(path))return res.writeHead(404).end();
+const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',webmanifest:'application/manifest+json',png:'image/png',webp:'image/webp',svg:'image/svg+xml',md:'text/plain',mp3:'audio/mpeg',pdf:'application/pdf'};
+const port = Number(process.env.PORT ?? 8000);
+const scope = process.env.JPY5_PREVIEW_SCOPE === '1' ? '/jpy5/' : '/';
+const server = createServer(async(req,res)=>{
+  if(!['GET','HEAD'].includes(req.method))return res.writeHead(404).end();
+  const url = new URL(req.url,'http://localhost');
+  if(scope !== '/' && (url.pathname === '/' || url.pathname === '/jpy5')) {
+    return res.writeHead(307,{'Location':scope + url.search,'Cache-Control':'no-store'}).end();
+  }
+  if(!url.pathname.startsWith(scope))return res.writeHead(404).end();
+  const path = url.pathname.slice(scope.length) || 'index.html';
+  if(!allowed.has(path))return res.writeHead(404).end();
   try{
     const bytes=await readFile(path),headers={'Content-Type':types[path.split('.').at(-1)]||'application/octet-stream','Cache-Control':'no-store','Content-Length':bytes.length};
     let start=0,end=bytes.length-1,status=200;
@@ -39,4 +47,7 @@ createServer(async(req,res)=>{
     }
     res.writeHead(status,headers);res.end(req.method==='HEAD'?undefined:bytes.subarray(start,end+1));
   }catch{res.writeHead(404).end();}
-}).listen(8000,'127.0.0.1',()=>console.log('Public-only preview: http://127.0.0.1:8000'));
+});
+server.listen(port, '127.0.0.1', () => {
+  console.log(`Public-only preview: http://127.0.0.1:${server.address().port}${scope === '/' ? '' : scope}`);
+});

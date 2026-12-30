@@ -183,7 +183,7 @@ for (const lesson of lessons) fixtures.set(lesson, await verifyData(lesson));
 const root = process.cwd();
 const types = {
   ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
-  ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json", ".md": "text/markdown",
+  ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".webmanifest": "application/manifest+json", ".md": "text/markdown",
   ".svg": "image/svg+xml", ".mp3": "audio/mpeg", ".woff2": "font/woff2"
 };
 let disconnected = false;
@@ -313,49 +313,47 @@ async function checkInk(page, theme, sentenceCount = 16, sample = rashii(page)) 
   const baseline = await passageInk(page);
   await sentences.click();
   await grammar.click();
+  await page.locator('[data-reader-grammar-scope="all"]').click();
   const annotated = await passageInk(page);
-  const palette = new Set();
+  const markers = await page.locator("#reading-stage [data-grammar-hit]").evaluateAll(hits =>
+    hits.map(hit => {
+      const style = getComputedStyle(hit);
+      return { line: style.textDecorationLine, style: style.textDecorationStyle, current: hit.hasAttribute("data-grammar-current") };
+    })
+  );
+  assert(markers.length > 0);
+  for (const { line, style, current } of markers) {
+    assert.equal(line, "underline", `${theme}: the annotated text is marked across its full length`);
+    assert.equal(style, current ? "solid" : "dotted", `${theme}: the lesson range and review ranges are distinguishable`);
+  }
   const rubyScopes = new Set();
   const rawScopes = new Set();
 
   for (const [index, { id, glyphs }] of annotated.entries()) {
     const originals = baseline[index].glyphs;
     assert.equal(glyphs.length, originals.length);
-    const hitColors = new Map();
-    let previous;
-    for (const [offset, entry] of glyphs.entries()) {
-      const { glyph, foreground, contrast, ruby, hit } = entry;
+    for (const [offset, { glyph, foreground, contrast, ruby, hit }] of glyphs.entries()) {
       assert.equal(glyph, originals[offset].glyph, `${theme}/${id}: original visible characters`);
-      if (hit === -1) {
-        assert.equal(foreground, originals[offset].foreground, `${theme}/${id}: plain 「${glyph}」 color`);
-      } else {
-        assert.notEqual(foreground, originals[offset].foreground, `${theme}/${id}: clickable 「${glyph}」 uses distinct ink`);
-        assert(contrast >= 4.5, `${theme}/${id}: 「${glyph}」 contrast ${contrast.toFixed(2)}:1`);
-        if (hitColors.has(hit)) assert.equal(foreground, hitColors.get(hit), `${theme}/${id}: same ink across the full hit and furigana`);
-        hitColors.set(hit, foreground);
-        palette.add(foreground);
-        if (ruby) rubyScopes.add(id);
-        else rawScopes.add(id);
-        if (previous?.hit >= 0 && previous.hit !== hit) {
-          assert.notEqual(foreground, previous.foreground, `${theme}/${id}: adjacent regions use distinct colors`);
-        }
-      }
-      previous = entry;
+      assert.equal(foreground, originals[offset].foreground, `${theme}/${id}: original 「${glyph}」 ink`);
+      if (hit === -1) continue;
+      assert(contrast >= 4.5, `${theme}/${id}: 「${glyph}」 contrast ${contrast.toFixed(2)}:1`);
+      if (ruby) rubyScopes.add(id);
+      else rawScopes.add(id);
     }
   }
-  assert.equal(palette.size, 2, `${theme}: two alternating annotation colors`);
   if (sentenceCount === 16) assert(rubyScopes.has("title") && rubyScopes.has("1-1"), `${theme}: exercised title and body furigana`);
   else assert([...rubyScopes].some(id => id !== "title"), `${theme}: exercised body furigana`);
   assert(rawScopes.has("title") && rawScopes.has("1-1"), `${theme}: exercised title and body Japanese text`);
 
   await clickRegion(page, sample);
   await checkOpen(page, sample);
-  const highlight = await sample.evaluate(element => {
-    const style = getComputedStyle(element);
-    return { background: style.backgroundColor, outline: style.outlineStyle, shadow: style.boxShadow };
-  });
-  assert.notEqual(highlight.background, "rgba(0, 0, 0, 0)", `${theme}: active background`);
-  assert(highlight.outline !== "none" || highlight.shadow !== "none", `${theme}: active outline`);
+  const activeRange = page.locator("#reading-stage [data-grammar-range-open]");
+  assert(await activeRange.count() > 0);
+  assert(await activeRange.evaluateAll(parts => parts.every(part =>
+    getComputedStyle(part).backgroundColor !== "rgba(0, 0, 0, 0)" &&
+    getComputedStyle(part).textDecorationStyle === "solid"
+  )), `${theme}: active phrase fragments are visibly highlighted`);
+  assert(await sample.evaluate(element => element.hasAttribute("data-grammar-range-open")));
   const activeInk = await passageInk(page);
   for (const [index, { glyphs }] of activeInk.entries()) {
     for (const [offset, glyph] of glyphs.entries()) {
@@ -365,6 +363,7 @@ async function checkInk(page, theme, sentenceCount = 16, sample = rashii(page)) 
     }
   }
   await page.keyboard.press("Escape");
+  assert.equal(await activeRange.count(), 0);
   await grammar.click();
   await sentences.click();
   await mode(page, false, true, sentenceCount);
@@ -467,12 +466,18 @@ async function checkPopup(page, hit, checked, checkedAnnotations, { sources, ann
   await checkOpen(page, hit);
   const analyses = await dialog.locator("[data-grammar-analysis]").all();
   assert.equal(analyses.length, annotations.length, `${id}: analyses of 「${hitText}」`);
+  const otherMeanings = dialog.locator(".reading-grammar-other");
+  if (annotations.length > 1) {
+    assert.equal(await otherMeanings.getAttribute("open"), null, "Overlapping analyses start collapsed");
+    await otherMeanings.locator(":scope > summary").click();
+  }
   for (const [index, analysis] of analyses.entries()) {
     const { key, note } = annotations[index];
     checkedAnnotations.add(annotationId(id, annotations[index]));
     const source = sources[key];
     assert.equal(await analysis.getAttribute("data-grammar-analysis"), key, `${id}: key for 「${hitText}」`);
-    const content = normalized(await analysis.textContent());
+    const title = index === 0 ? await dialog.locator("#reading-grammar-title").textContent() : "";
+    const content = normalized(title + " " + await analysis.textContent());
     const meaning = analysis.locator(".reading-grammar-meaning");
     assert.equal(await meaning.innerText(), source.gloss, `${key}: concise Chinese meaning`);
     assert(await meaning.isVisible(), `${key}: meaning visible without expanding`);
@@ -504,7 +509,7 @@ async function checkPopup(page, hit, checked, checkedAnnotations, { sources, ann
       assert.equal(order, ref.sourceOrder <= 20 ? String.fromCodePoint(0x245f + ref.sourceOrder) : String(ref.sourceOrder),
         `${key}/${ref.id}: visible source order ${ref.sourceOrder}`);
       assert(await link.isVisible(), `${key}: reference can be read`);
-      assert.equal(await link.locator("xpath=ancestor::details").count(), ref === primary ? 0 : 1,
+      assert.equal(await link.evaluate(node => Boolean(node.closest(".reading-grammar-related"))), ref !== primary,
         `${key}/${ref.id}: first primary source remains immediately visible and other sources stay in the disclosure`);
       checked.add(expectedRoute(ref));
     }
@@ -558,7 +563,9 @@ function rashii(page) {
 
 async function moveRegionTo(hit, top, line = 0) {
   await hit.evaluate((element, position) => {
-    window.scrollBy({ top: element.getClientRects()[position.line].top - position.top, behavior: "instant" });
+    const readingPane = element.closest("#reading-stage");
+    const scroller = getComputedStyle(readingPane).overflowY === "auto" ? readingPane : window;
+    scroller.scrollBy({ top: element.getClientRects()[position.line].top - position.top, behavior: "instant" });
   }, { top, line });
   await settledLayout(hit.page());
 }
@@ -593,10 +600,12 @@ async function popupInteractions(page) {
     return blue > green && green > red;
   }), "The Chinese meaning uses blue ink");
   assert.deepEqual(await scrollStyles(), before, "Opening the popup does not lock the reading page");
-  const beforeWheel = await page.evaluate(() => scrollY);
-  await page.mouse.move(2, 450);
+  const readingPane = page.locator("#reading-stage");
+  const beforeWheel = await readingPane.evaluate(element => element.scrollTop);
+  const pane = await readingPane.boundingBox();
+  await page.mouse.move(pane.x + 4, pane.y + pane.height / 2);
   await page.mouse.wheel(0, 70);
-  await page.waitForFunction(previous => scrollY > previous, beforeWheel);
+  await page.waitForFunction(previous => document.querySelector("#reading-stage").scrollTop > previous, beforeWheel);
   if (await dialog.isVisible()) await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
 
@@ -633,11 +642,11 @@ async function popupInteractions(page) {
   if (await dialog.isVisible()) await page.keyboard.press("Escape");
   await hit.press("Enter");
   await checkOpen(page, hit);
-  const scrollBeforeClose = await page.evaluate(() => scrollY);
+  const scrollBeforeClose = await readingPane.evaluate(element => element.scrollTop);
   await close.press("Enter");
   await dialog.waitFor({ state: "hidden" });
   assert(await hit.evaluate(element => document.activeElement === element), "Close returns focus to the trigger");
-  assert.equal(await page.evaluate(() => scrollY), scrollBeforeClose, "Closing must preserve the reading position");
+  assert.equal(await readingPane.evaluate(element => element.scrollTop), scrollBeforeClose, "Closing must preserve the reading position");
 }
 
 async function lesson15Interactions(fixture) {
@@ -665,6 +674,7 @@ async function lesson15Interactions(fixture) {
     assert.equal(await clip.evaluate(audio => audio.paused), false);
     await grammar.press("Enter");
     await mode(page, true, false);
+    assert(await page.locator(".reader-grammar-mode-note").isVisible());
     assert.equal(await loop.getAttribute("aria-pressed"), "false");
     assert(await loop.isDisabled());
     assert.equal(await clip.evaluate(audio => audio.paused), true);
@@ -673,6 +683,7 @@ async function lesson15Interactions(fixture) {
 
     await grammar.press("Space");
     await mode(page, false, true);
+    assert(await page.locator(".reader-grammar-mode-note").isHidden());
     assert.deepEqual(await passageSnapshot(page), original);
     assert.equal(await loop.getAttribute("aria-pressed"), "false", "The old loop should not restart");
     for (const prior of [false, true]) {
@@ -694,7 +705,8 @@ async function lesson15Interactions(fixture) {
     await grammar.click();
     assert.equal(await paragraph.getAttribute("aria-pressed"), "true");
     assert.equal(await clip.evaluate(audio => audio.paused), false, "Grammar mode must preserve paragraph playback");
-    await rashii(page).click();
+    await clickRegion(page, rashii(page));
+    await checkOpen(page, rashii(page));
     assert.equal(await clip.evaluate(audio => audio.paused), false, "Grammar popup must preserve paragraph playback");
     await dialog.locator("[data-grammar-close]").click();
     await dialog.waitFor({ state: "hidden" });
@@ -799,11 +811,17 @@ async function lesson15Interactions(fixture) {
     await overlap.click();
     await fits(page, dialog);
     assert(await dialog.locator("[data-grammar-analysis]").count() > 1);
+    const others = dialog.locator(".reading-grammar-other");
+    assert.equal(await others.getAttribute("open"), null);
+    await others.locator(":scope > summary").click();
     const body = dialog.locator("[data-grammar-content]");
+    const close = dialog.locator("[data-grammar-close]");
+    const closeY = (await close.boundingBox()).y;
     const readingPosition = await page.evaluate(() => scrollY);
     await body.evaluate(element => element.scrollTop = element.scrollHeight);
     assert(await body.evaluate(element => element.scrollTop > 0), "Long overlapping help remains scrollable on a small phone");
     assert(await dialog.isVisible(), "Internal scrolling keeps the popup open");
+    assert(Math.abs((await close.boundingBox()).y - closeY) <= 1, "Closing stays available while scrolling");
     assert.equal(await page.evaluate(() => scrollY), readingPosition, "Internal scrolling keeps the reader at the same position");
     await page.keyboard.press("Escape");
 
@@ -1024,6 +1042,7 @@ async function captures() {
         await page.locator("[data-reader-tools]").click();
         await page.waitForFunction(value => document.documentElement.dataset.theme === value, theme);
         await grammar.click();
+        await page.locator('[data-reader-grammar-scope="all"]').click();
         const hit = lesson === 15 ? rashii(page) : passageSample(page, lesson);
         await moveRegionTo(hit, height * (mobile ? .32 : .23));
         const point = await clickRegion(page, hit, { touch: mobile });
@@ -1091,6 +1110,7 @@ async function offline() {
       assert.equal(await page.evaluate(() => navigator.onLine), false);
       await mode(page, false, true, sentenceCount);
       await grammar.tap();
+      await page.locator('[data-reader-grammar-scope="all"]').tap();
       await mode(page, true, false, sentenceCount);
       const hit = lesson === 15 ? rashii(page) : passageSample(page, lesson);
       await moveRegionTo(hit, 260);

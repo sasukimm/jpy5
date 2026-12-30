@@ -41,7 +41,7 @@ page.on("pageerror", error => errors.push(error.message));
 
 try {
   for (const lesson of lessons) {
-    await page.goto(`${base}/chapter-${lesson.number}-textbook.html`);
+    await page.goto(`${base}/chapter-${lesson.number}-textbook.html?mode=dialogue`);
     assert.equal(await page.locator('#conversation-stage').getAttribute('data-listening-mode'), 'dialogue');
     const line = page.locator('.dialogue-row[data-speaker-tone]');
     assert.equal(await line.count(), lesson.count);

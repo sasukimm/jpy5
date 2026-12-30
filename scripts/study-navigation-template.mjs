@@ -33,7 +33,7 @@ export function buildSiteNav(page, indent = "") {
 }
 
 export function buildHomeLink(layout) {
-  return `<a class="${layout}-course-link" href="index.html" aria-label="返回首頁" title="返回首頁"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 12 2.5l9.5 8M5 8.5V20a1 1 0 0 0 1 1h3.5v-7h5v7H18a1 1 0 0 0 1-1V8.5"/></svg></a>`;
+  return `<a class="${layout}-course-link" href="index.html" aria-label="返回首頁" title="返回首頁"><span class="hy-study-mark" aria-hidden="true"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 12 2.5l9.5 8M5 8.5V20a1 1 0 0 0 1 1h3.5v-7h5v7H18a1 1 0 0 0 1-1V8.5"/></svg></span></a>`;
 }
 
 export function readingNav(lesson) {
@@ -108,7 +108,7 @@ export function buildStudyHeader(navigation, lesson, route) {
   <div class="book-study-top">
     ${buildHomeLink("book")}
     <details class="book-lesson-picker">
-      <summary><span>第 ${lesson} 課</span><span class="book-current-title" lang="ja">${lessons[lesson]}</span></summary>
+      <summary title="切換課次"><span>第 ${lesson} 課</span><span class="book-current-title" lang="ja">${lessons[lesson]}</span></summary>
       <nav class="book-lesson-menu" aria-label="切換課次">
         <a class="book-hub-link" href="${hubs[lesson]}">本課總覽</a>
         ${navigation.lessons.map(lessonLink).join("\n        ")}
@@ -139,4 +139,32 @@ export function buildStudyHeader(navigation, lesson, route) {
     <div class="lesson-quick-sections">${sections.map(sectionLink).join("")}</div>
   </nav>
 </header>${groupNav}`;
+}
+
+export function buildHubActions(lesson, deck, extension) {
+  const cardIds = deck.cards.map(card => card.id);
+  if (!cardIds.length || cardIds.some(id => !/^[a-z0-9_-]+$/i.test(id))) {
+    throw new Error(`Invalid practice card IDs for lesson ${lesson}`);
+  }
+  if (!extension || !/^[a-z0-9-]+$/.test(extension.slug) || extension.lesson !== lesson) {
+    throw new Error("Missing extension article for lesson " + lesson);
+  }
+  const articleTitle = extension.title.replace(/[&<>]/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" }[char]));
+  return `    <!-- BEGIN LESSON ACTIONS -->
+    <section class="hy-hub-actions" aria-label="本課題組" data-hy-hub-lesson="${lesson}" data-hy-hub-cards="${cardIds.join(" ")}">
+      <div class="hy-hub-action-copy" role="status">
+        <span class="hy-hub-tally">今日題組 · <strong data-hy-hub-count>0 題</strong></span>
+        <h2>本課題組</h2>
+        <p>短練 ${deck.quick.length} 題・深入練習 ${deck.deep.length} 題</p>
+      </div>
+      <div class="hy-hub-links">
+        <a class="hy-hub-primary" href="index.html?practice=quick&amp;lesson=${lesson}"><span data-hy-hub-label>開始 ${deck.quick.length} 題短練</span> <span aria-hidden="true">→</span></a>
+        <a class="hy-hub-resume" href="index.html?practice=deep&amp;lesson=${lesson}" data-hy-hub-deep>深入練習 ${deck.deep.length} 題${deck.cards.some(card => deck.deep.includes(card.id) && card.kind === "shadow") ? "（含跟讀）" : ""}</a>
+        <a class="hy-hub-resume" href="chapter-${lesson}-vocabulary.html" data-hy-resume-module>從生字開始</a>
+        <a class="hy-hub-resume" href="chapter-${lesson}-quiz.html" data-hy-hub-quiz>文法測驗</a>
+      </div>
+    </section>
+    <a class="hy-hub-extension" href="article-${extension.slug}.html"><span>本課延伸</span><strong>${articleTitle}</strong><span aria-hidden="true">→</span></a>
+    <!-- END LESSON ACTIONS -->
+`;
 }

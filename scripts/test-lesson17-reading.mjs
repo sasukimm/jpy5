@@ -10,7 +10,7 @@ import vm from "node:vm";
 
 const {chromium}=createRequire(import.meta.url)("playwright");
 const root=process.cwd(),contextData={window:{}};
-for(const file of ["assets/ch17-reading-data.js","assets/ch17-reading-audit.js","assets/ch17-reading-textbook-data.js"]){
+for(const file of ["assets/ch17-reading-data.js","assets/ch17-reading-audit.js","assets/ch17-reading-textbook-data.js","assets/ch17-vocabulary-data.js"]){
   vm.runInNewContext(await readFile(resolve(root,file),"utf8"),contextData,{filename:file});
 }
 const data=contextData.window.JPY5_READING;
@@ -19,6 +19,12 @@ assert.deepEqual(Array.from(data.questions,q=>q.id),Array.from({length:13},(_,in
 assert.equal(createHash("sha256").update(JSON.stringify(data.questions)).digest("hex"),"dbc620868b6dfe7d4c4dbc9a1e7503b90ae0893cdce60fe0356b20961b2bf78d","the existing q1-q13 bank changed");
 assert.deepEqual(Array.from(data.textbookActivities.sections,section=>section.number),[1,3,4,5]);
 const confirm=data.textbookActivities.sections.find(section=>section.number===3);
+assert.deepEqual({...confirm.calendarTable.rows[0].old},{blank:"calendar-1",before:"（",after:"）暦"});
+const calendarIds=new Set([79,83,84,85]);
+const calendarWords=Array.from(contextData.window.JPY5_VOCABULARY.items).filter(word=>calendarIds.has(word.id));
+assert.deepEqual(calendarWords.map(({written,kana})=>[written,kana]),[
+  ["暦","こよみ"],["太陽暦","たいようれき"],["太陰暦","たいいんれき"],["太陰太陽暦","たいいんたいようれき"],
+]);
 assert.deepEqual(Array.from(confirm.calendarTable.answers),["太陰太陽暦","明治6年（1873年）","中国","1月、2月、3月","長月","立春前後"]);
 assert.match(confirm.calendarTable.answerNote,/出版社正誤表.*明治6年（1873年）.*明治5年（1872年）/);
 assert.deepEqual(Array.from(confirm.reasons.answers),["気持ちや考え","西洋先進国","外交","閏年の調整の問題","財政的","人件費","12月","2か月"]);
@@ -34,6 +40,7 @@ await new Promise(done=>server.listen(0,"127.0.0.1",done));
 const base=`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true,...(process.env.JPY5_BROWSER_CHANNEL?{channel:process.env.JPY5_BROWSER_CHANNEL}:{})});
 const browserContext=await browser.newContext({serviceWorkers:"block"}),page=await browserContext.newPage(),errors=[];
+await browserContext.route("**/*",route=>route.request().url().startsWith(base+"/")?route.continue():route.abort());
 page.on("pageerror",error=>errors.push(error.message));
 
 try{
@@ -44,6 +51,7 @@ try{
     await page.reload();
     assert.equal(await page.locator("#reading-stage .translation-original").first().isVisible(),true,"original reading is not the default");
     assert.equal(await page.locator("[data-paragraph]").count(),6);
+    assert.equal(await page.locator(".reader-article-heading h1 rt").textContent(),"こよみ");
     await chooseReadingActivity(page, "questions");
     assert.equal(await page.locator(".ch14-textbook-section").count(),4);
     assert.deepEqual(await page.locator(".ch14-textbook-section>header h2").evaluateAll(nodes=>nodes.map(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent.replace(/\s+/g," ").trim()})),["1. 考えてみよう","3. 確かめよう","4. 考えよう・話そう","5. チャレンジしよう"]);
@@ -51,6 +59,14 @@ try{
     assert.equal(await page.locator(".ch14-official-answer:not([hidden])").count(),0);
     assert.equal(await page.locator(".ch14-model-answer:not([hidden])").count(),0);
     assert.equal(await page.locator('[data-textbook-draft="think-calendar"]').count(),1,"1. 考えてみよう is missing");
+    const calendarBlank=page.locator('[data-textbook-draft="calendar-1"]');
+    const calendarCell=page.locator(".ch17-calendar-table tbody tr").first().locator("td").first();
+    assert.equal(await calendarBlank.inputValue(),"","the suffix reading must not disclose the blank");
+    assert.deepEqual(await calendarCell.locator("rt").allTextContents(),["れき"]);
+    assert.equal(await calendarCell.evaluate(cell=>{
+      const copy=cell.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent;
+    }),"（）暦");
+    assert.deepEqual(await page.locator(".ch17-calendar-types rt").allTextContents(),["たいようれき","たいいんれき","たいいんたいようれき"]);
     await page.locator('[data-textbook-draft="confirm-1"]').fill("自分の答え");
     await page.locator('[data-official-toggle="confirm-1"]').click();
     const firstAnswer=await page.locator('[data-official-answer="confirm-1"]').evaluate(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.innerText});
@@ -60,6 +76,7 @@ try{
     const tableAnswers=await page.locator('[data-official-answer="calendar-table"]').evaluate(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.innerText});
     assert.match(tableAnswers,/明治6年（1873年）/);
     assert.match(tableAnswers,/出版社正誤表/);
+    assert.deepEqual(await page.locator('[data-official-answer="calendar-table"] li').first().locator("rt").allTextContents(),["たいいんたいようれき"]);
     assert.doesNotMatch(tableAnswers,/^2 明治5年（1872年）$/m);
     const draft=`私の地域の暦について調べます。${viewport.width}`;
     await page.locator('[data-textbook-draft="think-calendar"]').fill(draft);
@@ -67,6 +84,7 @@ try{
     assert(await page.locator(".ch14-textbook-section rt:visible").count()>0,"furigana should appear on new textbook content");
     await toggleReadingFurigana(page);
     assert.equal(await page.locator(".ch14-textbook-section rt:visible").count(),0,"furigana OFF did not rerender textbook content");
+    assert.equal(await calendarCell.innerText(),"（）暦");
     assert.equal(await page.locator('[data-textbook-draft="think-calendar"]').inputValue(),draft,"draft did not survive furigana rerender");
     await chooseReadingActivity(page, "original");
     await chooseReadingActivity(page, "questions");

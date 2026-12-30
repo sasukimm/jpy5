@@ -13,7 +13,7 @@ const server = createServer(async (req, res) => {
   const file = resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
   if (!file.startsWith(root + sep) || /node_modules|private-migration|\.git/.test(file)) return res.writeHead(403).end();
   try {
-    res.setHeader('Content-Type', ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json' })[extname(file)] || 'application/octet-stream');
+    res.setHeader('Content-Type', ({ '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json' })[extname(file)] || 'application/octet-stream');
     res.end(await readFile(file));
   } catch { res.writeHead(404).end(); }
 });
@@ -36,13 +36,15 @@ const instant = async where => { await page.evaluate(where => {
 // textbook exercises and L17's appendix, after removing only our enhancement.
 const content = () => page.locator('main').evaluate(node => {
   const copy = node.cloneNode(true);
-  copy.querySelectorAll('.ch14-examples-toggle, .book-notes-index').forEach(node => node.remove());
+  copy.querySelectorAll('.ch14-examples-toggle, .book-notes-index, .hy-notes-toolbar, .hy-formula-break').forEach(node => node.remove());
   copy.querySelectorAll('.ch14-examples-rest').forEach(node => node.replaceWith(...node.childNodes));
   copy.querySelectorAll('[data-grammar-id]').forEach(card => {
     card.removeAttribute('data-grammar-id');
     const heading = card.querySelector(':scope > h3');
     heading.removeAttribute('id'); heading.removeAttribute('tabindex');
   });
+  copy.querySelectorAll('.hy-grammar-ending').forEach(node => node.replaceWith(...node.childNodes));
+  copy.normalize();
   return copy.innerHTML;
 });
 const tapVisible = async locator => {
@@ -62,14 +64,18 @@ const screenshot = async name => {
 };
 const noOverflow = async () => assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no horizontal overflow');
 const trigger = page.locator('.ch14-toc-trigger'), toc = page.locator('.ch14-toc-sheet');
-const jump = async (lesson, pattern) => {
-  await instant('bottom');
+const jump = async (lesson, pattern, fromTop = false) => {
+  await instant(fromTop ? 0 : 'bottom');
   await tapVisible(trigger);
-  assert.equal(await toc.locator('[aria-current="location"]').getAttribute('href'), await toc.locator('a').last().getAttribute('href'));
+  assert.equal(await toc.locator('[aria-current="location"]').getAttribute('href'), await (fromTop ? toc.locator('a').first() : toc.locator('a').last()).getAttribute('href'));
   await tapVisible(toc.locator(`a[href="#ch${lesson}-grammar-${pattern.id}"]`));
   assert.equal(await toc.isVisible(), false);
   const heading = page.locator(`#ch${lesson}-grammar-${pattern.id}`), box = await heading.boundingBox();
-  assert(box.y >= 15 && box.y < 20, `unobscured title after two taps: lesson ${lesson}/${pattern.id} at ${box.y}`);
+  const toolbar = await page.locator('.hy-notes-toolbar').boundingBox();
+  const number = heading.locator('xpath=..').locator('.card-topline');
+  const numberBox = await number.boundingBox();
+  assert(Math.abs(numberBox.y - (toolbar.y + toolbar.height + 16)) < 3, 'jump clears the mobile directory bar and reveals the pattern number');
+  assert(box.y >= numberBox.y + numberBox.height, 'heading follows the visible pattern number');
   assert(await heading.evaluate(node => {
     const rect = node.getBoundingClientRect();
     return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
@@ -78,7 +84,76 @@ const jump = async (lesson, pattern) => {
   assert.equal(await toc.locator('[aria-current="location"]').getAttribute('href'), `#ch${lesson}-grammar-${pattern.id}`);
 };
 const assetRoute = '**/assets/ch14-notes-mobile.js*';
-try {
+async function checkLesson15SearchAndPairs() {
+  const url = base + 'chapter-15-notes.html';
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(url);
+  const desktop = page.locator('.book-notes-index');
+  const search = desktop.getByRole('searchbox', { name: '搜尋句型' });
+  const heading = page.locator('#ch15-grammar-dakejanaku');
+  const browserHash = () => page.evaluate(() => location.hash);
+  await search.fill('～');
+  assert(await desktop.locator('.book-notes-index-link:visible').count() > 1);
+  await search.press('Enter');
+  assert.equal(await browserHash(), '', 'multiple matches stay in the index');
+  await search.evaluate(input => {
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    input.value = 'だけ';
+    input.dispatchEvent(new InputEvent('input', { isComposing: true, bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }));
+  });
+  assert(await desktop.locator('.book-notes-index-link:visible').count() > 1);
+  assert.equal(await browserHash(), '', 'Enter during IME conversion does not jump');
+  await search.evaluate(input => input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })));
+  assert.equal(await desktop.locator('.book-notes-index-link:visible').count(), 1);
+  assert.match(await desktop.getByRole('status').innerText(), /按 Enter/);
+  await search.evaluate(input => {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'keyCode', { value: 229 });
+    input.dispatchEvent(event);
+  });
+  assert.equal(await browserHash(), '', 'legacy IME confirmation does not jump');
+  await screenshot('lesson15-desktop-search');
+  await search.press('Enter');
+  assert.equal(await browserHash(), '#ch15-grammar-dakejanaku');
+  assert(await heading.evaluate(node => node === document.activeElement));
+  const annotated = await heading.locator('xpath=..').locator(':scope > .examples-list .example-jp').evaluateAll(nodes => nodes.map(node => {
+    const copy = node.cloneNode(true);
+    const readings = Array.from(copy.querySelectorAll('rt'), rt => rt.textContent);
+    copy.querySelectorAll('rt').forEach(rt => rt.remove());
+    const marks = Array.from(copy.querySelectorAll('mark.grammar-target'), mark => mark.textContent);
+    const suffix = copy.querySelector('mark.grammar-target:last-of-type');
+    const prefix = document.createRange();
+    prefix.setStart(copy, 0);
+    prefix.setEndBefore(suffix);
+    return { marks, prefix: prefix.toString(), sentence: copy.textContent, readings };
+  }));
+  assert.deepEqual(annotated.map(example => example.marks), [
+    ['だけじゃなく', 'も'], ['だけじゃなく', 'も'], ['だけでなく', 'も'], ['だけでなく', 'も']
+  ]);
+  assert(annotated[0].readings.includes('やさい'));
+  assert(annotated[1].readings.includes('きょく'));
+  const nouns = ['野菜', '自分で曲', '家屋', 'スピーチ'];
+  for (const [index, example] of annotated.entries()) assert(example.prefix.endsWith(nouns[index]));
+  assert.deepEqual(annotated.map(example => example.sentence), await page.evaluate(() =>
+    window.JPY5_DATA.patterns.find(pattern => pattern.id === 'dakejanaku').examples.map(([jp]) => jp)
+  ));
+  await screenshot('lesson15-desktop-pairs');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  await tapVisible(trigger);
+  const mobileSearch = toc.getByRole('searchbox', { name: '搜尋句型' });
+  await mobileSearch.fill('だけ');
+  assert.equal(await toc.locator('a:visible').count(), 1);
+  await mobileSearch.press('Enter');
+  assert.equal(await toc.isVisible(), false);
+  assert(await heading.evaluate(node => node === document.activeElement));
+  await noOverflow();
+  await screenshot('lesson15-mobile-enter');
+  console.log(`Lesson 15: paired だけじゃなく／だけでなく with も in all four examples, preserved readings, and desktop/mobile Enter jump with IME protection (${engine}).`);
+}
+
+async function checkAllNotes() {
   for (const [lesson, [patternCount, exampleCount]] of Object.entries(expected)) {
     const url = `${base}chapter-${lesson}-notes.html`;
     let original;
@@ -115,19 +190,27 @@ try {
     }
     for (const [width, height] of [[320, 568], [390, 844], [680, 900]]) {
       await page.setViewportSize({ width, height });
-      await page.reload();
+      await page.goto(url);
       await trigger.waitFor({ state: 'visible' });
       await page.locator('.lesson-quick-switcher').waitFor();
       await page.evaluate(() => document.documentElement.dataset.theme = 'dark');
       await noOverflow();
       assert.equal(await cards().locator('.examples-list .example:visible').count(), data.reduce((sum, p) => sum + Math.min(2, p.count), 0));
       assert.equal(await content(), original);
-      const buttonBox = await trigger.boundingBox();
-      assert(await page.locator('main, footer').evaluateAll((nodes, x) => nodes.every(node => {
-        if (node.tagName === 'MAIN') return [...node.children].every(child => child.getBoundingClientRect().right <= x - 7);
-        const range = document.createRange(); range.selectNodeContents(node);
-        return [...range.getClientRects()].every(rect => rect.right <= x - 7);
-      }), buttonBox.x), 'dedicated gutter clears main and footer');
+      assert(await cards().first().evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return box.left >= 0 && innerWidth - box.right < 42;
+      }), 'grammar cards reclaim the old right gutter');
+      const nearEnd = data[Math.min(7, data.length - 1)];
+      await jump(lesson, nearEnd, true);
+      if (width === 390) {
+        await page.goto(url + '#ch' + lesson + '-grammar-' + nearEnd.id);
+        const target = page.locator('#ch' + lesson + '-grammar-' + nearEnd.id);
+        await page.waitForFunction(id => document.getElementById(id) === document.activeElement, 'ch' + lesson + '-grammar-' + nearEnd.id);
+        const toolbar = await page.locator('.hy-notes-toolbar').boundingBox();
+        const number = target.locator('xpath=..').locator('.card-topline');
+        assert((await number.boundingBox()).y >= toolbar.y + toolbar.height, 'direct hash shows the title and number below the directory');
+      }
       await jump(lesson, data[0]);
       if (width === 390 && ['13', '20'].includes(lesson)) await screenshot(`lesson${lesson}-${width}-landed`);
       const representative = data.find(p => p.count > 2);
@@ -141,8 +224,8 @@ try {
       assert.equal(await card.locator('.example:visible').count(), representative.count);
       assert(await trigger.evaluate(node => {
         const box = node.getBoundingClientRect();
-        return getComputedStyle(node).position === 'fixed' && box.bottom <= innerHeight && node === document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      }), 'fixed trigger receives touches after expansion');
+        return getComputedStyle(node.parentElement).position === 'sticky' && box.bottom <= innerHeight && node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }), 'sticky directory receives touches after expansion');
       await tapVisible(toggle);
       assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
       assert(Math.abs((await toggle.boundingBox()).y - before) < 2, 'collapse keeps toggle position');
@@ -268,4 +351,9 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(`All eight mobile notes passed (${engine}): 76 patterns, 302 examples, preserved curriculum/desktop and graceful invalid-shape fallback.${screenshots ? ` Screenshots: ${folder}` : ''}`);
+}
+try {
+  await checkLesson15SearchAndPairs();
+  if (process.env.JPY5_NOTES_SEARCH_ONLY === '1') assert.deepEqual(errors, []);
+  else await checkAllNotes();
 } finally { await browser.close(); await new Promise(done => server.close(done)); }
